@@ -1,8 +1,40 @@
 {
   "permissions": {
-    "allow": ["Bash(uv run:*)", "Bash(uv sync:*)", "Bash(make:*)", "Bash(git status:*)", "Bash(git diff:*)",
-              "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)", "Bash(git switch:*)"],
-    "ask": ["Bash(git commit:*)", "Bash(git merge:*)", "Bash(uv add:*)"],
-    "deny": ["Bash(git push:*)", "Bash(gh:*)"]
+    "allow": [
+      "Bash(uv run:*)",
+      "Bash(uv sync:*)",
+      "Bash(make:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git add:*)",
+      "Bash(git switch:*)"
+    ],
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git merge:*)",
+      "Bash(uv add:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(gh:*)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@anthropic-plugin-directory": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/session_context.py\""
+          }
+        ]
+      }
+    ]
   }
 }

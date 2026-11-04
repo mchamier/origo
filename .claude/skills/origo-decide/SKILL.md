@@ -1,0 +1,37 @@
+---
+name: origo-decide
+description: Use when a design question comes up, when Marcin makes or changes a decision about origo, or when an answer is unknown and must be recorded.
+---
+# Record questions and decisions
+
+## Goal
+
+Keep every open question and every decision as an `open_question` object, so nothing lives only in chat.
+
+## Completion
+
+- The question exists in the spec, `open` or `resolved`, and the commit references it and what it affects.
+
+## Stop / Ask
+
+- Stop when nobody has decided yet. Never resolve a question on your own authority; only Marcin's explicit decision resolves it.
+
+## Inspect
+
+- `spec/questions.yaml` and the `open_question` objects in `spec/features/`
+- The objects the question would affect
+
+## Workflow
+
+1. Search the existing questions first.
+2. For an unknown or undecided question, add a `status: open` question. Its title is the question. The description holds the context plus your recommendation, if any. `affects` lists the objects it blocks.
+3. When Marcin decides, set `resolved` with `resolution`, `alternatives`, `rationale`, `affects` and `source: "Marcin, <YYYY-MM-DD>, <context>"`. Only Marcin's explicit decision resolves a question.
+4. When a decision changes, move the old resolution into `alternatives` as "(superseded <date>)". Then apply the consequences through `origo-spec`.
+5. Commit with `Refs:` set to the question ID and the affected IDs.
+
+## Do not
+
+- Resolve a question from your own recommendation.
+- Delete a resolved question; supersede it.
+
+Spec links: REQ_QUESTION_LIFECYCLE, STORY_UNKNOWN_BECOMES_QUESTION

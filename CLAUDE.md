@@ -30,3 +30,32 @@ origo is an AI spec framework. A non-technical author describes an app in conver
 8. Use no proprietary third-party IP. Stay local-only until `OQ_IP_CONTRACTS` is resolved.
 9. Everything in the repo is in English.
 10. When a command, layout, convention, skill, agent or hook changes, update CLAUDE.md and the affected skills in the same commit. `tests/test_ai_tooling.py` guards the index.
+
+## Skills
+
+Project skills live in `.claude/skills/`. Generic process comes from superpowers (`superpowers:brainstorming`, `superpowers:writing-plans`, `superpowers:test-driven-development`, `superpowers:verification-before-completion`, `superpowers:requesting-code-review`); the origo skills add only origo conventions.
+
+| Skill | Use when |
+|---|---|
+| `origo-spec` | Adding, changing, renaming or removing spec objects |
+| `origo-decide` | Recording an open question or one of Marcin's decisions |
+| `origo-approve` | Marcin reviews and approves `proposed_by_ai` objects (user-only: `/origo-approve`) |
+| `origo-implement` | Implementing an approved requirement with tests, markers and `implemented_by` |
+| `origo-trace` | Showing parents, children, code, tests, commits and questions for an ID |
+
+## Agents
+
+| Agent | Use when |
+|---|---|
+| `spec-reviewer` | After spec changes and before `/origo-approve`: read-only semantic review |
+
+## Hooks
+
+| Hook | What it does |
+|---|---|
+| `.claude/hooks/session_context.py` | SessionStart: prints the active plan and its next step, objects awaiting approval, open questions |
+| `.githooks/pre-commit` | Runs `make check` before every commit |
+
+## Keep this file true
+
+Convention 10 applies to this file: when a command, layout, convention, skill, agent or hook changes, update it in the same commit. `tests/test_ai_tooling.py` guards the index.
