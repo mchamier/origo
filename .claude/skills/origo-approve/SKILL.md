@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 ## Goal
 
-Give Marcin a readable approval gate for objects with status `proposed_by_ai`. Only he sets `approved`.
+Give Marcin a readable approval gate for objects with status `proposed_by_ai`. Only his explicit choice makes an object `approved`; you write exactly that choice.
 
 ## Completion
 

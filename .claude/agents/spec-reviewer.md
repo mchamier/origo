@@ -21,7 +21,7 @@ Give an independent semantic review of new or changed spec objects, so that Marc
 
 ## Inspect
 
-- Input: a git range or a list of IDs. The default is the uncommitted `spec/` diff (`git diff -- spec`).
+- Input: a git range or a list of IDs. The default is every uncommitted change under `spec/`: list files with `git status --porcelain -- spec`, diff tracked files with `git diff HEAD -- spec`, and read untracked files whole.
 - The cited sources (`origo_goal.md`, quotes), `VISION_ORIGO` with its non-goals, and the existing objects and resolved questions.
 
 ## Workflow

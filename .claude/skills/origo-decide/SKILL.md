@@ -14,7 +14,7 @@ Keep every open question and every decision as an `open_question` object, so not
 
 ## Stop / Ask
 
-- Stop when nobody has decided yet. Never resolve a question on your own authority; only Marcin's explicit decision resolves it.
+- When nobody has decided yet, record the question as `open` and stop there; never resolve it on your own authority. Only Marcin's explicit decision resolves a question.
 
 ## Inspect
 

@@ -32,12 +32,13 @@ Turn one approved requirement into tested code that is linked back to the spec.
 4. Add the code path to the requirement's `implemented_by`, in the same commit.
 5. Run `make check` (superpowers:verification-before-completion) and paste the output.
 6. Commit with a Conventional message, `Refs:` and the co-author trailer.
-7. With two or more requirements, or at a milestone close, dispatch `trace-auditor`.
+7. Once the `trace-auditor` agent exists, dispatch it with two or more requirements, or at a milestone close.
 
 ## Do not
 
 - Implement a requirement that is not `approved`.
 - Add behaviour beyond the requirement's statement.
-- Set `approved` or change a requirement's meaning; that goes through `origo-spec`.
+- Set `approved`; only Marcin does, via `/origo-approve`.
+- Change a requirement's meaning; that goes through `origo-spec`.
 
 Spec links: FEAT_IMPLEMENT, REQ_RULE_IMPLEMENTED_BY_EXISTS

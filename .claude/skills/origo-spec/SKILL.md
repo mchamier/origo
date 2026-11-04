@@ -35,7 +35,7 @@ Make every spec change follow origo's conventions, so that the validator and the
    - failure cases wherever errors are possible
 4. Provenance:
    - Set `source` only when the content comes from a quote, from `origo_goal.md §N`, or from `Marcin, <date>, <context>`.
-   - Set `proposed_by_ai` on everything you write.
+   - Set `proposed_by_ai` on every object you write except `open_question`, whose status is `open` or `resolved`.
    - A change of meaning to an approved object resets it to `proposed_by_ai`. A typo fix keeps the status and is reported.
 5. Validate. Until the PostToolUse validation hook exists, that means the commands in `spec/CLAUDE.md`; after that the hook runs on its own.
 6. If the change adds a requirement or touches an approved object, dispatch `spec-reviewer` and fix its blockers.

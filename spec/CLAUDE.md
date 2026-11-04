@@ -70,6 +70,10 @@ List-valued link fields also accept a single scalar.
   actor: [ROLE_AUTHOR]
   status: proposed_by_ai
   source: origo_goal.md §4 G1
+  acceptance:
+    - given: a precondition
+      when: an action
+      then: an observable result
 - id: REQ_THING_EXAMPLE
   type: req
   title: One testable statement
