@@ -1,0 +1,418 @@
+- id: STORY_VALIDATE_CHANGE
+  type: story
+  title: Validate a change before accepting it
+  description: Completeness and consistency rules check every change to the spec, including
+    changes proposed by an LLM. In M0 the requirements below give the consistency rules and
+    run them after every edit; the completeness rules come with the gap report in M1, and
+    whether validation lists the open questions waits for OQ_OPEN_QUESTIONS_REPORT.
+  actor: [ROLE_ENGINEER, ROLE_CODING_AGENT]
+  want: to validate a change to the spec before accepting it
+  so_that: a model can suggest changes but never silently decides, because a deterministic
+    validator checks each one before a human accepts it
+  vision: [VISION_TRUSTED_SPEC]
+  significance: must
+  status: approved
+  source: "origo_goal.md §4 G3, §10; Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona
+    review gate, for the scope; actor, want, so_that, significance, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: a change to the spec proposed by an LLM
+      when: validation runs on the changed spec
+      then: every problem is reported as a finding with its rule, severity and message, and
+        with the object and the line when the problem concerns an object, and the exit
+        status tells whether the spec has an error finding
+    - given: a spec with open questions and warnings but no error finding
+      when: the engineer runs origo validate
+      then: the exit status is 0
+    - given: an agent edits a story file and leaves a req whose parent names a missing story
+      when: the edit is saved
+      then: validation runs without being asked, and the agent receives the link-target
+        finding
+  failure_cases:
+    - the change breaks a link, and the finding names the object and its line
+- id: REQ_VALIDATE_CLI
+  type: req
+  title: origo validate reports all findings in one run
+  description: "`origo validate [SPEC_DIR] [--format text|json]` reports all findings in one
+    run. SPEC_DIR defaults to spec and resolves against the current directory. The project
+    root is the parent directory of SPEC_DIR once SPEC_DIR is resolved to an absolute path,
+    and every path in a finding is relative to it, with forward slashes. Findings, the
+    summary line and the JSON document go to stdout, and a usage error goes to stderr.
+    Findings are sorted by path, then by line with a finding without a line first, then by
+    rule, then by object ID with a finding without one first, then by message, each compared
+    by code point. In text each finding is one line in the form of REQ_FINDING_FORMAT, and
+    the last line is the summary `<n> error(s), <m> warning(s)`. With --format json, stdout
+    holds one JSON object with the keys findings, errors and warnings, where findings is the
+    list of findings and errors and warnings are their counts, and no summary line. The exit
+    status is 0 when there is no error finding (warnings are allowed), 1 when there is at
+    least one, and 2 on a usage error."
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for stdout and the
+    JSON object; the rest: AI proposal"
+  acceptance:
+    - given: a spec with two unrelated errors
+      when: origo validate runs
+      then: both are reported in the same run and the exit status is 1
+    - given: a spec with one error and one warning
+      when: origo validate --format json runs
+      then: stdout holds one JSON object whose errors is 1, whose warnings is 1 and whose
+        findings lists both, with no summary line, and the exit status is 1
+  failure_cases:
+    - an unknown --format value prints usage to stderr, prints nothing to stdout and exits 2
+    - a spec whose only finding is an unexpected-file warning exits 0
+    - a spec with no findings prints "0 error(s), 0 warning(s)" and exits 0
+    - origo validate /tmp/x/spec, run from another directory, reports a finding in
+      /tmp/x/spec/roles.yaml with the path spec/roles.yaml
+    - findings in spec/vision.md and spec/roles.yaml are printed with spec/roles.yaml first,
+      and a file's finding without a line before its findings with a line
+  implemented_by: [src/origo/validate.py, src/origo/cli.py]
+- id: REQ_VALIDATE_ON_EDIT
+  type: req
+  title: Every agent change to a spec file is validated without being asked
+  description: After an agent changes, adds, moves or deletes a file under the project's
+    spec/ directory, with a file tool or a shell command, origo validate runs over that spec
+    directory without being asked, whatever the agent's current directory is. A file tool
+    names the file it changed; after a shell command, the run happens when a comparison of
+    the spec directory before and after the command shows a change. When the run reports at
+    least one error finding, the agent receives its text output (REQ_VALIDATE_CLI), every
+    finding of the whole spec and the summary line, before its next step. A run with no
+    error finding gives the agent nothing. origo validate did not complete when it is not
+    found, exits with a status other than 0 or 1, exits without its summary line or with an
+    exit status that disagrees with it, or does not finish within a time limit that the hook
+    sets below Claude Code's hook timeout; then the agent receives a message that validation
+    did not complete, naming which of these happened. Changes a human makes outside an agent
+    are not covered; origo validate run on demand checks them. In M0 the trigger is a set of
+    Claude Code hooks. The PostToolUse hook of the four file tools (Write, Edit, MultiEdit
+    and NotebookEdit) checks the path the tool names. Before a shell command, PreToolUse
+    records a fingerprint of the regular files under the spec directory, and the command's
+    PostToolUse, or PostToolUseFailure when it fails, compares it. Like a human's changes,
+    these are not covered, and origo validate run on demand checks them - a change by any
+    other tool, such as an MCP tool; a change that a shell command run in the background
+    makes after its tool call returns; and a change that adds or removes only a broken link
+    (OQ_CLOSE_OUT_EDGE_CASES (3)).
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for running origo
+    validate after every agent change of a spec file, shell commands and deletions
+    included; the rest: AI proposal"
+  acceptance:
+    - given: an agent edits spec/stories/STORY_A.yaml and leaves a req whose parent names a
+        missing story
+      when: the edit is saved
+      then: origo validate runs, and the agent receives the link-target finding before its
+        next step
+    - given: a req in spec/stories/STORY_A.yaml names STORY_B as its parent
+      when: an agent runs a shell command that deletes spec/stories/STORY_B.yaml
+      then: origo validate runs, and the agent receives the link-target finding before its
+        next step
+  failure_cases:
+    - a file tool change to a file outside the spec directory runs no validation, and
+      neither does a shell command that leaves the spec directory unchanged
+    - a change that leaves only warnings gives the agent nothing
+    - an origo validate that crashes with exit status 1 and prints no summary line gives the
+      agent a message that validation did not complete, not an empty list of findings
+    - a run that exceeds the time limit the hook sets below Claude Code's hook timeout gives
+      the agent a message that validation did not complete
+    - a shell command run in the background that changes a spec file after its tool call
+      returns gives the agent nothing at that step
+  implemented_by: [.claude/hooks/validate_spec.py, .claude/settings.json]
+- id: REQ_FINDING_FORMAT
+  type: req
+  title: A finding names rule, severity, message and, when known, object and location
+  description: >-
+    Each finding has a rule, a severity (error or warning) and a message. The rules are
+    missing-spec-dir, missing-project, encoding, yaml-syntax, file-shape, schema,
+    vision-block, file-placement, duplicate-id, link-target, parent-cycle and
+    implemented-by, all errors, and unexpected-file, a warning.
+
+    When a finding concerns an object, it also has the object ID and the 1-based line on
+    which its item starts, which for an item written as "- id: X" is that line. An item
+    whose id is missing or does not match the ID pattern of REQ_ID_FORMAT, and a list item
+    that is not a mapping, have no object ID but still have the line of their item. When a
+    finding concerns a section of vision.md, the object is the section ID. Every path is
+    relative to the project root (REQ_VALIDATE_CLI); with the default spec directory,
+    vision.md is spec/vision.md.
+
+    A file or block that does not parse gives one yaml-syntax finding, and its forbidden
+    features are not examined. A yaml-syntax finding points at the line where parsing
+    stopped, a duplicate key at the
+    line of its second occurrence, and a forbidden feature (REQ_STRICT_FIELDS) at the line
+    of the first forbidden feature in the file or block. A finding on one key inside a
+    vision.md block (an unknown key, a kind or status outside its set, or an id that breaks
+    REQ_ID_FORMAT) points at that line inside the block. A vision-block finding points at
+    the offending line: the misplaced or second "<!-- origo" line, the opener of a block
+    left unclosed by the end of the file or by a later "<!-- origo" line, a line inside a
+    block that contains "-->", the near-miss opener, the opening line of a fence still open
+    at the end of the file that hides an opener, or the opening line of an HTML comment
+    that hides an opener, whether the comment closes or not. Every other finding on a
+    section points at the section's heading line. That includes a missing key, an empty
+    title, an empty block or one whose YAML is a list or a scalar, a draft without source,
+    and a duplicate ID. A finding on a whole file or a directory has the path and no line.
+    That includes missing-spec-dir, missing-project, encoding, a file-shape finding on a
+    file whose top level is not a list, a schema finding on project.yaml, an
+    unexpected-file warning, and a file-placement error for an unlisted file, a .yml file
+    or a story file that holds no story.
+
+    In text a finding is one line, "path:line: severity [rule] OBJECT: message", where
+    ":line" is left out when there is no line and "OBJECT: " when there is no object. In
+    json a finding has the keys rule, severity, message, object_id, path and line, all
+    present, and object_id and line are null when absent.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "Marcin, 2026-11-13, persona review re-check, for the finding at the opening line
+    of an HTML comment that hides an opener; the rest: AI proposal"
+  acceptance:
+    - given: a link-target finding for REQ_A at spec/stories/STORY_A.yaml line 7, with the
+        message "parent 'STORY_B' does not exist"
+      when: the finding is formatted as text
+      then: "the line reads spec/stories/STORY_A.yaml:7: error [link-target] REQ_A: parent
+        'STORY_B' does not exist"
+  failure_cases:
+    - a missing spec directory gives a missing-spec-dir finding with no object and no line
+    - 'a missing project.yaml gives a text line that starts with "spec/project.yaml: error
+      [missing-project] "'
+    - with the json format a finding with no object and no line has object_id null and line
+      null
+    - 'an item written as "- type: req" with its id on the next line has its findings at the
+      "- type:" line'
+    - an item without an id gives its finding with no object ID, at the line of its item
+    - a YAML syntax error, an unknown key or a value outside the allowed set inside a block
+      is reported at its own line, not at the heading
+    - a role whose title key appears on lines 3 and 4 gives a yaml-syntax finding at line 4,
+      the second occurrence
+    - a file with an anchor on line 3 and an alias on line 5 gives its finding at line 3
+    - a vision-block finding for an unclosed block points at the line of its opener
+    - a missing key in a block, such as kind, gives a finding that names the vision.md path,
+      the section ID and the heading line
+  implemented_by: [src/origo/findings.py, src/origo/store.py, src/origo/rules/links.py]
+- id: REQ_LOAD_ERRORS_AS_FINDINGS
+  type: req
+  title: Load errors become findings and checking continues
+  description: >-
+    A missing directory or project file, a file that is not valid UTF-8 or cannot be opened,
+    a YAML syntax error, a duplicate key, a wrong shape, a schema error and a malformed
+    block in vision.md all become findings, and the other objects and files are still
+    checked. An object or section that loads is part of the spec that origo's rules and
+    exports see; one that is left out is not, except as the last paragraph says.
+
+    A spec file that is not valid UTF-8, or that cannot be opened, such as a broken link,
+    gives an encoding finding that names the file and is not read further. A project.yaml
+    that is a broken link gives encoding, not missing-project; a spec directory that is a
+    broken link gives missing-spec-dir. A YAML file with a yaml-syntax finding adds no
+    objects. A listed object file whose top level is a mapping or a scalar instead of a list
+    gives file-shape and adds no objects; an unlisted file with such a top level is judged
+    by REQ_SPEC_LAYOUT alone. A list item that is not a mapping gives file-shape, and the
+    other items of its file still load. A YAML object with a schema finding is left out
+    while the other objects of its file still load, as a vision.md block with a finding adds
+    no section while the other sections still load (REQ_VISION_SECTIONS).
+
+    An item, which is an entry of a YAML file's top-level list or the top-level mapping of a
+    typed unlisted file, or a block that is left out still counts as existing under its ID,
+    in its file, for REQ_RULE_UNIQUE_IDS, REQ_RULE_FILE_PLACEMENT, REQ_RULE_LINK_TARGETS and
+    REQ_RULE_PARENT_ACYCLIC, whatever finding left it out, when its YAML parsed as a mapping
+    and its id matches the ID pattern of REQ_ID_FORMAT. That includes an object or section
+    with a schema finding, and the items of a typed unlisted file with its file-placement
+    error (REQ_SPEC_LAYOUT). A parent chain through a left-out req follows its parent when
+    that parsed as an ID, and a chain that meets a left-out req whose parent is not a valid
+    ID stops there and gives no finding. A link to it is not checked against its type or
+    kind. For file placement it counts under the type it declares when that type is one of
+    the seven, and otherwise, when its type is missing or is another value, under the type
+    its ID prefix names, so one typo gives one finding. A block with a vision-block finding
+    is not read as YAML, and a file with an encoding or yaml-syntax finding has no items, so
+    both count for nothing.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "Marcin, 2026-11-13, persona review re-check, for left-out objects and sections
+    that still count; Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for a
+    type typo and a top-level mapping; Marcin, 2026-12-09, after the M0 Task 5 review, for
+    an unreadable file as an encoding finding; the rest: AI proposal"
+  acceptance:
+    - given: one story file with a YAML syntax error and another with a schema error
+      when: the spec is loaded
+      then: both are reported as findings, with no traceback
+  failure_cases:
+    - the spec directory does not exist, which gives missing-spec-dir
+    - project.yaml is missing, which gives missing-project
+    - an empty object file holds no objects and gives no load finding (an empty story file
+      is still a file-placement error, REQ_RULE_FILE_PLACEMENT)
+    - a listed object file whose top level is a mapping, or a scalar such as TODO, gives
+      file-shape and adds no objects, and a list item that is not a mapping gives
+      file-shape while the other items of its file still load
+    - a duplicate key gives yaml-syntax
+    - a malformed block in vision.md gives a vision-block finding naming the vision.md path
+      and the offending line, as REQ_FINDING_FORMAT defines them
+    - a spec file that is not valid UTF-8, whether vision.md or a YAML file, gives an
+      encoding finding that names the file, adds nothing, and gives no traceback
+    - a spec file that is a broken link, whether project.yaml, vision.md, a listed or an
+      unlisted YAML file, gives the same encoding finding, adds nothing, and gives no
+      traceback
+    - a spec directory that is a broken link gives missing-spec-dir and nothing else
+    - a story file in which one req has status done gives one schema finding, that req is
+      left out, the story and the other objects of the file still load, and a child req
+      that names it as parent still loads and gives no link-target finding and no
+      file-placement finding
+    - a story with status done gives one schema finding, and its story file gives no
+      file-placement error for a missing story
+    - a story with type stroy in stories/STORY_S.yaml gives one schema finding, counts as
+      the file's story, and its reqs give no file-placement finding
+    - a story left out for a schema finding keeps its ID, so a later object with the same
+      ID gives a duplicate-id error
+    - a story that cites an outcome section left out for a schema finding gets no
+      link-target finding, while one that cites a section whose block has a yaml-syntax
+      finding gets one
+    - an affects naming the story in spec/drafts/STORY_X.yaml gives only that file's
+      file-placement error and no link-target finding
+    - a listed story file with a yaml-syntax finding has no items, so it gives no
+      file-placement finding for a missing story and no other finding
+  implemented_by: [src/origo/store.py, src/origo/rules/structure.py]
+- id: REQ_RULE_UNIQUE_IDS
+  type: req
+  title: An ID used twice is an error
+  description: Two objects or sections with the same ID are an error. IDs are unique across
+    YAML objects and vision sections. Occurrences count in load order (REQ_SPEC_LAYOUT),
+    with unlisted files after the listed ones, sorted by path by code point. Each occurrence
+    after the first gives one duplicate-id error at its own line, and the message names the
+    path and line of the first. Links and parent chains resolve to the first occurrence. For
+    objects and sections left out for a finding, see REQ_LOAD_ERRORS_AS_FINDINGS.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  acceptance:
+    - given: two objects in different files with the same id
+      when: origo validate runs
+      then: a duplicate-id error is reported at the second occurrence, naming the first
+  failure_cases:
+    - two sections in vision.md with the same ID give a duplicate-id error at the second
+      heading line
+    - three objects with one ID give two duplicate-id errors, each naming the first
+    - a copy of STORY_X in spec/drafts/STORY_X.yaml gives the duplicate-id error in that
+      file, next to its file-placement error, and stories/STORY_X.yaml gives none
+  implemented_by: [src/origo/rules/structure.py]
+- id: REQ_RULE_FILE_PLACEMENT
+  type: req
+  title: The placement table is enforced
+  description: >-
+    Each object sits in the file that the placement table assigns to its type, vision
+    sections only in vision.md. A story file holds exactly one story whose ID equals the
+    file name, plus the reqs whose parent chain reaches that story, the tests with at least
+    one verifies target in the same file, and open questions.
+
+    An unlisted YAML file at any depth under spec/ whose top level is a mapping with a type
+    key, or in which any list item is such a mapping, gives one file-placement error for the
+    file, and its items give none of their own. The error names the home, per the placement
+    table, of the file's first item that counts under one of the seven types as
+    REQ_LOAD_ERRORS_AS_FINDINGS counts it, by its declared type or else its ID prefix. That
+    is roles.yaml, screens.yaml, questions.yaml, stories/<id>.yaml for a story, for a req
+    the story file its parent chain reaches, and for a test the story file the chain of its
+    first verifies target reaches, when that is known, or else stories/. When no item has
+    one of the seven types, the error names no home. A .yml file directly in stories/ is a
+    file-placement error too (REQ_SPEC_LAYOUT).
+
+    In a story file, the story whose ID equals the file name, or else the first story, is
+    the file's story. Every other story gives one file-placement error at its own line
+    that names stories/<its ID>.yaml, and so does the file's story when its ID is not the
+    file name. A story file that holds no story gives one file-placement error for the
+    file. A story file that does not parse has no items and gives no file-placement
+    finding for a missing story. A req or test whose chain reaches a story with a
+    file-placement error gives none of its own. A req or test whose chain reaches no story,
+    because it ends at a missing ID or at a target of a type the link table does not allow,
+    or runs into a cycle, gives no file-placement finding; the link-target or parent-cycle
+    finding stands alone. For objects left out for a finding, see
+    REQ_LOAD_ERRORS_AS_FINDINGS.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "Marcin, 2026-11-13, persona review gate and its re-check, for unlisted, .yml and
+    dot-named files, subdirectories and left-out objects; Marcin, 2026-12-09,
+    STORY_VALIDATE_CHANGE persona review gate, for top-level mappings and tests with
+    several verifies targets; the rest: AI proposal"
+  acceptance:
+    - given: a role object placed in a story file
+      when: origo validate runs
+      then: a file-placement error says the role belongs in roles.yaml
+  failure_cases:
+    - a YAML object with type vision gives a file-placement error saying it belongs in
+      vision.md
+    - stories/STORY_X.yaml holding STORY_A and two reqs under it gives exactly one
+      file-placement error, at STORY_A's line, naming stories/STORY_A.yaml
+    - a story in questions.yaml gives a file-placement error
+    - stories/STORY_A.yaml holding STORY_A and then STORY_B gives one file-placement error,
+      at STORY_B's line, naming stories/STORY_B.yaml
+    - a story file that holds no story gives a file-placement error
+    - stories/notes.yaml gives a file-placement error
+    - a req whose parent chain reaches a story defined in another file gives a
+      file-placement error
+    - a req in a story file whose parent names a missing story gives only the link-target
+      finding
+    - a test none of whose verifies targets is in its file gives a file-placement error
+    - a test in stories/STORY_A.yaml that verifies REQ_A from that file and REQ_B from
+      stories/STORY_B.yaml gives no file-placement error
+    - spec/STORY_B.yaml that holds the story STORY_B gives a file-placement error that
+      names stories/STORY_B.yaml
+    - stories/STORY_B.yml that holds the story STORY_B gives a file-placement error
+    - a file whose name starts with a dot, such as stories/.STORY_B.yaml, is ignored and
+      gives no file-placement error
+    - spec/drafts/STORY_X.yaml that holds the story STORY_X gives one file-placement error
+      that names stories/STORY_X.yaml, and spec/drafts/ gives no warning
+    - spec/drafts/STORY_X.yaml whose top level is the story STORY_X as a single mapping
+      gives one file-placement error that names stories/STORY_X.yaml
+    - spec/extra.yaml that holds a role and then a story gives one file-placement error,
+      which names roles.yaml, where its first typed item belongs
+    - an unlisted file whose only typed item has type banana and no valid id gives one
+      file-placement error that names no home
+    - spec/extra.yaml whose only item has type stroy and id STORY_X gives one
+      file-placement error that names stories/STORY_X.yaml
+  implemented_by: [src/origo/rules/structure.py]
+- id: REQ_RULE_LINK_TARGETS
+  type: req
+  title: Links name existing objects of an allowed type
+  description: Every value of an ID link, which is every row of the link table except
+    implemented_by, names an existing object whose type the link table allows, and a vision
+    link names only outcome sections. Each offending value gives its own link-target
+    finding. For links to objects and sections left out for a finding, see
+    REQ_LOAD_ERRORS_AS_FINDINGS.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  source: "origo_goal.md §8; Marcin, 2026-11-10, vision-document brainstorm; acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: a req whose parent names a missing story
+      when: origo validate runs
+      then: it reports a link-target error at the req's file and line
+  failure_cases:
+    - a story whose actor names a screen gives a link-target error saying actor must
+      target role
+    - a story whose vision names ROLE_USER gives a link-target error saying vision must
+      target vision
+    - a story whose vision names a context section gives a link-target error saying vision
+      must cite an outcome section
+    - a story whose vision names an out_of_scope section gives a link-target error saying
+      vision must cite an outcome section
+    - a story whose vision names a missing section gives a link-target error
+    - a story whose vision names two missing sections gives two link-target errors
+    - a req whose parent names a role gives a link-target error saying parent must target
+      story or req
+    - an outcome section that no story cites gives no finding
+    - affects naming an object of any type gives no finding
+    - an implemented_by value gives no link-target finding; REQ_RULE_IMPLEMENTED_BY_EXISTS
+      checks it
+  implemented_by: [src/origo/rules/links.py]
+- id: REQ_RULE_PARENT_ACYCLIC
+  type: req
+  title: Parent links contain no cycle
+  description: Following parent links never returns to the starting object. Chains run
+    through left-out reqs whose parent parsed as an ID (REQ_LOAD_ERRORS_AS_FINDINGS). Each
+    cycle gives exactly one parent-cycle error, on the object with the smallest ID on the
+    cycle by code point, and its message names every object on the cycle. A req whose chain
+    runs into a cycle without being on it gives no finding of its own.
+  parent: STORY_VALIDATE_CHANGE
+  status: approved
+  acceptance:
+    - given: two reqs that name each other as parent
+      when: origo validate runs
+      then: a parent-cycle error reports the cycle and names the objects on it
+  failure_cases:
+    - a req whose parent is itself gives a parent-cycle error
+    - a cycle through REQ_A, REQ_B and REQ_C in one story file gives exactly one finding in
+      total, a parent-cycle error on REQ_A
+    - a req whose parent is on a cycle but which is not on it gives no finding
+  implemented_by: [src/origo/rules/links.py]

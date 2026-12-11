@@ -1,8 +1,10 @@
 .venv/
 build/
+.superpowers/reviews/
 docs/_build/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .claude/settings.local.json
+docs/plans/

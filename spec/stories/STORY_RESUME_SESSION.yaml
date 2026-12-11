@@ -1,0 +1,24 @@
+- id: STORY_RESUME_SESSION
+  type: story
+  title: Interrupt and resume an interview
+  description: State lives in the spec files rather than in chat history, so a session can
+    be stopped and picked up later.
+  actor: [ROLE_AUTHOR]
+  want: to stop an interview and pick it up later
+  so_that: I can stop and resume at any time without losing what I said
+  vision: [VISION_INCREMENTAL]
+  significance: should
+  status: proposed_by_ai
+  source: "origo_goal.md §4 G1, §6, §10; Marcin, 2026-11-10, vision-document brainstorm;
+    want, so_that and significance: AI proposal"
+  acceptance:
+    - given: an interview stopped half way
+      when: the author starts a new session
+      then: the agent continues from the gaps still in the spec and does not repeat answered
+        questions
+  failure_cases:
+    - the spec files were changed by hand between sessions, and the agent continues from
+      the spec files as they are
+    - the author gives contradictory answers in different sessions
+    - the author stops while blocking gaps remain, so the gaps stay in the spec files and
+      the session can be resumed

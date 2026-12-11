@@ -14,7 +14,19 @@ A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--
 
 - `support.specs.REPO`: the repository root as a `Path`.
 - `support.ai.frontmatter(path)`: the flat key/value pairs of a skill or agent file's frontmatter.
+- `support.ai.oversized_plan_docs(plans_dir)`: the new plan documents (dated from 2026-11-13) over their size cap.
+- `support.ai.plan_docs_missing_model(plans_dir)`: the new plan documents (dated from 2026-12-08) whose task lines or briefs name no model and effort.
 
-Spec helpers and fixtures arrive with the spec tests; this file is extended in the same commit that adds them.
+- `support.specs.load(path)`: a YAML file as plain dicts and lists.
+- `support.specs.object_files()`: the object files of the spec, `spec/*.yaml` except `project.yaml`, plus `spec/stories/*.yaml`.
+- `support.specs.own_spec_items()`: every YAML object of origo's own spec as a raw dict.
+- `support.specs.own_spec_ids()`: the IDs that `load_spec` reads from `spec/`, sections included.
+
+- `make_spec` (fixture in `tests/conftest.py`): `make_spec(files, project=DEFAULT_PROJECT)` writes the files, keyed by path relative to `spec/`, plus a `project.yaml` (none when `project` is None) under a fresh `tmp_path/project/spec` and returns that directory. Each call replaces the previous one, so a test may build several specs.
+- `support.specs.DEFAULT_PROJECT`: the text of a valid `project.yaml`.
+- `support.specs.section(sid, kind="outcome")`: one `vision.md` section of seven lines, the heading, a blank line and a block ending in `-->`, with an empty body. Tests concatenate sections to build a `vision.md`.
+- `support.specs.MINIMAL`: a small valid spec as a `make_spec` files dict: `vision.md` with one outcome section, `roles.yaml` with one role, and the story file of the first story, holding that story and one req under it. They load in that order.
+  - Ruling: `MINIMAL` links nothing to its role, so the story has no actor. A test may replace `roles.yaml` without causing a link error.
+  - Ruling: a test that starts from `MINIMAL` only adds to it, with new files or with objects and sections appended to its files. It never replaces `vision.md` or the story file, so the story keeps its `vision` target and the req keeps its parent. Every story it adds cites the outcome section of `MINIMAL`.
 
 Spec links: OQ_TEST_LINKING

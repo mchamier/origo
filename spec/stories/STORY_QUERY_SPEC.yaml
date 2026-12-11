@@ -1,0 +1,208 @@
+- id: STORY_QUERY_SPEC
+  type: story
+  title: Query the spec by ID
+  description: origo prints one object, the tree around it, the context of a story or a
+    filtered list, so that people and agents read the slice a task needs instead of whole
+    spec files. The commands reuse origo's loader on the YAML spec. The commands read the
+    current spec source, while needs.json is a build artifact; the origo-trace skill builds
+    on origo tree. Sphinx-Needs serves the built site, and later MCP tools can wrap these
+    same commands.
+  actor: [ROLE_ENGINEER, ROLE_CODING_AGENT]
+  want: to get one object, its tree, a story's context or a filtered list by ID
+  so_that: I read only what my task needs instead of whole spec files
+  vision: [VISION_AGENTS_ASSIST, VISION_TRACE_TO_CODE]
+  significance: should
+  status: approved
+  source: 'Marcin, 2026-11-13, token-efficiency brainstorm, translated from Polish: "would
+    apps that search and collect requirements by ID and build a tree not help?"; everything
+    else in the story and its requirements: AI proposal'
+  acceptance:
+    - given: a valid spec with a story that cites one outcome section, has no actor and no
+        uses_screen, has exactly two requirements in its parent chain, no test that
+        verifies it or them, and no question that affects any of these
+      when: "`origo context` runs on the story"
+      then: the output holds that section, the story and both requirements, and no other
+        object
+  failure_cases:
+    - an ID that does not exist (REQ_QUERY_ERRORS)
+    - a spec with errors (REQ_QUERY_ERRORS)
+- id: REQ_QUERY_SHOW
+  type: req
+  title: origo show prints one object by ID
+  description: "`origo show ID [SPEC_DIR]` prints the object with that ID as one YAML
+    mapping in the model's field order, `source` included. Only fields that are set are
+    printed. The list-valued fields of the link table, `implemented_by` included, always
+    print as lists, also when the file holds a single scalar, and `parent` prints as one
+    ID. A vision section prints the keys `id`,
+    `type: vision`, `kind`, `status`, `source` when set, `title` and `body`, in that order.
+    SPEC_DIR defaults to `spec`, as for `origo validate`."
+  parent: STORY_QUERY_SPEC
+  status: approved
+  implemented_by: [src/origo/query.py, src/origo/cli.py]
+  acceptance:
+    - given: a valid spec where REQ_A has a `source`
+      when: "`origo show REQ_A` runs"
+      then: "stdout parses as one mapping with `id: REQ_A` and its `source`, and the exit
+        status is 0"
+    - given: 'section VISION_X with heading X, `kind: outcome`, `status: proposed_by_ai`, no
+        `source` and body "Text."'
+      when: "`origo show VISION_X` runs"
+      then: "stdout parses as a mapping whose keys are exactly `id`, `type`, `kind`,
+        `status`, `title` and `body`, in that order, with `type: vision`, `title: X` and
+        `body: Text.`"
+    - given: "STORY_A written with `actor: ROLE_A` and no `uses_screen`"
+      when: "`origo show STORY_A` runs"
+      then: "the mapping has `actor: [ROLE_A]` as a list and no `uses_screen` key"
+- id: REQ_QUERY_TREE
+  type: req
+  title: origo tree prints the links around one object
+  description: "`origo tree ID [SPEC_DIR]` prints one line per object in the line format
+    of REQ_QUERY_LIST, with two spaces of indent per level. For a story, requirement or
+    test, level 0 holds the outcome sections the story cites, in their `vision.md` order,
+    and then the story itself; the sections are what the story cites, not its parents. The
+    story's tests come one level under the story, then its requirements. Under each
+    requirement come first its tests, then its child requirements, each one level deeper.
+    Tests and requirements at one place are in ID order (REQ_QUERY_LIST). A test that
+    verifies several objects appears under each of them, and every line of the given ID
+    ends with ` *`. The tests are the test objects in the spec; tests linked by pytest
+    markers wait for OQ_TEST_LINKING. For a vision section, the section is at level 0 and
+    the stories that cite it are one level under it, in ID order, each with its tests and
+    requirements as above. For any other type, the object is at level 0, and the objects
+    it links to or that link to it are one level under it, in ID order."
+  parent: STORY_QUERY_SPEC
+  status: approved
+  implemented_by: [src/origo/query.py, src/origo/cli.py]
+  acceptance:
+    - given: "VISION_X (outcome, proposed_by_ai, heading Outcome X); STORY_A
+        (proposed_by_ai, title Story A) citing VISION_X; REQ_A (proposed_by_ai, title Req
+        A) and REQ_C (proposed_by_ai, title Req C) under STORY_A; REQ_B (proposed_by_ai,
+        title Req B) under REQ_A"
+      when: "`origo tree REQ_B` runs"
+      then: "stdout is exactly the five lines `VISION_X (vision, proposed_by_ai) Outcome
+        X`, `STORY_A (story, proposed_by_ai) Story A`, `  REQ_A (req, proposed_by_ai) Req
+        A`, `    REQ_B (req, proposed_by_ai) Req B *` and `  REQ_C (req, proposed_by_ai)
+        Req C`, and the exit status is 0"
+    - given: the same spec
+      when: "`origo tree VISION_X` runs"
+      then: "stdout is exactly the five lines `VISION_X (vision, proposed_by_ai) Outcome X
+        *`, `  STORY_A (story, proposed_by_ai) Story A`, `    REQ_A (req, proposed_by_ai)
+        Req A`, `      REQ_B (req, proposed_by_ai) Req B` and `    REQ_C (req,
+        proposed_by_ai) Req C`"
+    - given: "the same spec plus TEST_S (proposed_by_ai, title Test S) verifying STORY_A and
+        TEST_M (proposed_by_ai, title Test M) verifying REQ_A and REQ_C"
+      when: "`origo tree TEST_M` runs"
+      then: "stdout is exactly the eight lines `VISION_X (vision, proposed_by_ai) Outcome
+        X`, `STORY_A (story, proposed_by_ai) Story A`, `  TEST_S (test, proposed_by_ai)
+        Test S`, `  REQ_A (req, proposed_by_ai) Req A`, `    TEST_M (test, proposed_by_ai)
+        Test M *`, `    REQ_B (req, proposed_by_ai) Req B`, `  REQ_C (req,
+        proposed_by_ai) Req C` and `    TEST_M (test, proposed_by_ai) Test M *`"
+    - given: "the first spec plus OQ_A (open, title Question A) affecting REQ_A"
+      when: "`origo tree OQ_A` runs"
+      then: "stdout is exactly the two lines `OQ_A (open_question, open) Question A *` and
+        `  REQ_A (req, proposed_by_ai) Req A`"
+- id: REQ_QUERY_CONTEXT
+  type: req
+  title: origo context prints a story's slice in a stable order
+  description: "`origo context STORY_ID [SPEC_DIR]` prints one YAML list. Each item is the
+    mapping that `origo show` prints (REQ_QUERY_SHOW). The items come in this order: the
+    outcome sections the story cites, in their `vision.md` order; the story; the roles in
+    its `actor` and the screens in its `uses_screen`, in ID order; every requirement whose
+    parent chain reaches the story, in ID order; the test objects in the spec that verify
+    the story or any of those requirements, in ID order; and every open question, open or
+    resolved, whose `affects` names any item listed before the questions, sections
+    included, in ID order. ID order is defined in REQ_QUERY_LIST. Tests linked by pytest
+    markers wait for OQ_TEST_LINKING. The same spec gives byte-identical output."
+  parent: STORY_QUERY_SPEC
+  status: approved
+  implemented_by: [src/origo/query.py, src/origo/cli.py]
+  acceptance:
+    - given: STORY_A citing VISION_X, REQ_A under it, REQ_B under REQ_A, TEST_A verifying
+        REQ_A, TEST_S verifying STORY_A, OQ_A open and affecting REQ_A, OQ_C resolved and
+        affecting REQ_B, and OQ_B affecting nothing in the slice
+      when: "`origo context STORY_A` runs twice"
+      then: both outputs are byte-identical and list exactly VISION_X, STORY_A, REQ_A,
+        REQ_B, TEST_A, TEST_S, OQ_A and OQ_C, in that order
+  failure_cases:
+    - an ID of another type than story (REQ_QUERY_ERRORS)
+- id: REQ_QUERY_LIST
+  type: req
+  title: origo list filters objects by type, status and affects
+  description: "`origo list [--type TYPE] [--status STATUS] [--affects ID] [SPEC_DIR]`
+    prints one line per object or section that matches every given filter, in ID order.
+    `--affects` matches open questions whose `affects` names the ID. This requirement
+    defines for all query commands: an object's line is `<ID> (<type>, <status>)
+    <title>`, a vision section's type is `vision`, and ID order is the code-point order of
+    the ID strings."
+  parent: STORY_QUERY_SPEC
+  status: approved
+  implemented_by: [src/origo/query.py, src/origo/cli.py]
+  acceptance:
+    - given: OQ_A, open and affecting REQ_A, and OQ_B, resolved and affecting REQ_A
+      when: "`origo list --type open_question --status open --affects REQ_A` runs"
+      then: stdout is exactly the line for OQ_A
+    - given: "section VISION_X (outcome, proposed_by_ai, heading Outcome X) and REQ_A
+        (proposed_by_ai, title Req A)"
+      when: "`origo list` runs"
+      then: "stdout is exactly the two lines `REQ_A (req, proposed_by_ai) Req A` and
+        `VISION_X (vision, proposed_by_ai) Outcome X`"
+  failure_cases:
+    - no match prints nothing and exits with status 0
+- id: REQ_QUERY_ERRORS
+  type: req
+  title: Query commands fail clearly
+  description: "The query commands load and check the spec first. A finding blocks a query
+    only when it touches the slice: it names or lies inside an object that the command would
+    print, or it is a file-level finding (`yaml-syntax`, `file-shape`, or `encoding`) on a
+    file that holds such an object or the requested ID. A file holds an ID when it is the
+    home that the ID's type gives without loading (`vision.md` for a section, `roles.yaml`
+    for a role, `screens.yaml` for a screen, `stories/<ID>.yaml` for a story), or when a
+    left-out item in it parsed as a mapping with that `id`, as spec/CLAUDE.md counts it for
+    duplicate IDs. Blocking is checked before the ID is looked up, so a requested object
+    whose file failed to load gives its blocking findings, not `unknown ID`. A blocked
+    command prints the blocking findings to stderr, in the line format of `origo validate`,
+    prints nothing to stdout, and exits with status 1. Other errors do not block: the
+    command prints its output, writes the one line `<n> error(s) elsewhere; run origo
+    validate` to stderr, and exits with status 0. Warnings never block and are not printed.
+    An ID that does not exist and that no file with a blocking finding holds prints only
+    `unknown ID: <ID>` to stderr, with no `elsewhere` line even when the spec has other
+    errors, and exits with status 1; so does an `--affects` ID that does not exist. `origo
+    context` given an ID of another type prints `not a story: <ID>` to stderr and exits with
+    status 1. A bad option, an unknown `--type` or a `--status` value outside the model's
+    statuses is a usage error with exit status 2."
+  parent: STORY_QUERY_SPEC
+  status: approved
+  source: "Marcin, 2026-12-08, persona-review gate dialog, for the blocking rule
+    (OQ_QUERY_ON_SPEC_ERRORS); Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review
+    gate, for the line format of origo validate on stderr; the rest: AI proposal"
+  implemented_by: [src/origo/query.py, src/origo/cli.py]
+  acceptance:
+    - given: a valid spec without REQ_Z
+      when: "`origo show REQ_Z` runs"
+      then: "stderr is `unknown ID: REQ_Z`, stdout is empty and the exit status is 1"
+    - given: a spec in which two objects have the ID REQ_A
+      when: "`origo show REQ_A` runs"
+      then: stdout is empty, stderr holds the duplicate-id finding, and the exit status is
+        1
+    - given: a spec whose file spec/stories/STORY_A.yaml has a YAML syntax error
+      when: "`origo show STORY_A` runs"
+      then: stdout is empty, stderr holds the yaml-syntax finding for that file and no
+        `unknown ID` line, and the exit status is 1
+    - given: a spec with errors and without REQ_Z, where no file with a yaml-syntax,
+        file-shape or encoding finding holds REQ_Z
+      when: "`origo show REQ_Z` runs"
+      then: "stderr is exactly `unknown ID: REQ_Z`, stdout is empty and the exit status is
+        1"
+    - given: a valid STORY_A and a file spec/stories/STORY_B.yaml with a YAML syntax error
+      when: "`origo show STORY_A` runs"
+      then: "stdout holds the mapping of STORY_A, stderr is exactly `1 error(s) elsewhere;
+        run origo validate`, and the exit status is 0"
+    - given: a spec with REQ_A whose one finding is an unexpected-file warning for the
+        file spec/notes.yaml
+      when: "`origo show REQ_A` runs"
+      then: stdout holds the mapping of REQ_A, stderr is empty, and the exit status is 0
+  failure_cases:
+    - "`origo context REQ_A` prints `not a story: REQ_A` and exits with status 1"
+    - "`origo list --type nonsense` exits with status 2 and prints the usage"
+    - "`origo list --status nonsense` exits with status 2 and prints the usage"
+    - "`origo list --affects REQ_Z` on a spec without REQ_Z prints `unknown ID: REQ_Z` and
+      exits with status 1"

@@ -1,0 +1,19 @@
+- id: STORY_DESCRIBE_APP
+  type: story
+  title: Describe an app in conversation
+  description: An agent leads the author through describing an app. The questions are driven
+    by gaps in the model, not by free chat, and the author never sees YAML.
+  actor: [ROLE_AUTHOR]
+  want: to describe my app in conversation
+  so_that: I get a complete specification without writing or reading YAML
+  vision: [VISION_NON_ENGINEERS_SPECIFY, VISION_INTERACTIVE]
+  significance: must
+  status: proposed_by_ai
+  source: "origo_goal.md §4 G1, §9, §10; want, so_that and significance: AI proposal"
+  acceptance:
+    - given: an author who has not yet described anything
+      when: they talk with the interview agent about their app
+      then: the agent fills the model with objects, the validator reports gaps, the agent
+        asks about them, and the author approves the result at the end
+  failure_cases:
+    - the author's answer does not fit any object type

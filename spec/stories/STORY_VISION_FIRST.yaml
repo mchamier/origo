@@ -1,0 +1,26 @@
+- id: STORY_VISION_FIRST
+  type: story
+  title: Describe a short vision before the first story
+  description: The author describes a short vision with at least one outcome, and the
+    out-of-scope items they know, before the first story. Each later story cites the outcome
+    it serves; when no outcome fits, the AI first proposes a new outcome section. Formerly
+    STORY_GOALS_FIRST.
+  actor: [ROLE_AUTHOR]
+  want: to describe a short vision before my first story
+  so_that: the application is specified from my own words, starting with what I want to
+    achieve
+  vision: [VISION_NON_ENGINEERS_SPECIFY, VISION_INCREMENTAL, VISION_AGENTS_ASSIST]
+  significance: must
+  status: proposed_by_ai
+  source: "Marcin, 2026-11-09, goals-layer brainstorm; Marcin, 2026-11-10, vision-document
+    brainstorm; want, so_that and significance: AI proposal"
+  acceptance:
+    - given: an author starting a new app with no vision section yet
+      when: they describe a story
+      then: the agent first asks for the vision, at least one outcome and the known
+        out-of-scope items, and records the story only once it cites an outcome
+  failure_cases:
+    - no outcome fits the story, so the agent proposes a new outcome section as
+      proposed_by_ai without source, and records the story only after that
+    - the author names nothing out of scope, so no out_of_scope section is recorded and the
+      interview continues

@@ -1,0 +1,51 @@
+- id: STORY_SEE_CODE_AND_TESTS
+  type: story
+  title: See the code and tests behind a requirement
+  description: Code and tests are linked to requirements.
+  actor: [ROLE_ENGINEER]
+  want: to see the code and tests behind a requirement
+  so_that: I can follow a requirement back up to the vision it serves and down to what was
+    built
+  vision: [VISION_TRACE_TO_CODE]
+  significance: must
+  status: proposed_by_ai
+  source: "origo_goal.md §4 G6, §10; want, so_that and significance: AI proposal"
+  acceptance:
+    - given: a requirement that has been implemented
+      when: the engineer runs the origo-trace skill on its ID
+      then: the code that implements it and the tests that verify it are listed
+  failure_cases:
+    - a requirement with code but no verifying test is shown as a gap
+    - an implemented_by path that no longer exists is shown as a gap
+- id: REQ_RULE_IMPLEMENTED_BY_EXISTS
+  type: req
+  title: implemented_by names an existing path under the project root
+  description: "Each implemented_by value is a code reference of REQ_LINK_TYPES, a path
+    with an optional double colon and symbol. The path is the part before the first double
+    colon, or the whole value when there is none. It must name an existing file or
+    directory under the project root (REQ_VALIDATE_CLI), judged after symbolic links are
+    resolved. An absolute path, a path that leaves the root and a path that does not exist
+    each give an implemented-by error that names the object and the value. The symbol is
+    not checked, and neither is whether git tracks the path (OQ_CODE_REF_CHECKS). A commit
+    is not a code reference; the Refs lines of commit messages link commits to IDs
+    (OQ_CLOSE_OUT_EDGE_CASES (1))."
+  parent: STORY_SEE_CODE_AND_TESTS
+  status: approved
+  source: "origo_goal.md §7, for a path to code; paths only, without commits: Marcin,
+    2026-12-10, M0 close-out review; the rest of the description, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: a req whose implemented_by names a file that does not exist
+      when: origo validate runs
+      then: an implemented-by error names the req and the missing path
+    - given: a req whose implemented_by is src/x.py::f, and src/x.py exists
+      when: origo validate runs
+      then: no implemented-by finding is given for that value
+  failure_cases:
+    - ../outside.py gives an implemented-by error
+    - /etc/hosts gives an implemented-by error
+    - a value of hex characters only, such as a1b2c3d, is a path like any other and gives an
+      implemented-by error when no such path exists
+    - an unquoted value of digits only, such as 1234567, is a YAML integer and gives a
+      schema error (REQ_STRICT_FIELDS)
+  implemented_by: [src/origo/rules/links.py]

@@ -645,6 +645,7 @@ wheels = [
 name = "origo"
 version = "0.0.1"
 source = { editable = "." }
+default-groups = ["dev", "docs"]
 dependencies = [
     { name = "pydantic" },
     { name = "ruamel-yaml" },

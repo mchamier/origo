@@ -2,7 +2,7 @@
 name: spec-reviewer
 description: Use after changes to origo's spec/ and before /origo-approve. Independently reviews new or changed spec objects for provenance, testability, scope, structure and duplication. Read-only; returns findings.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 # Spec reviewer
 
@@ -21,18 +21,21 @@ Give an independent semantic review of new or changed spec objects, so that Marc
 
 ## Inspect
 
-- Input: a git range or a list of IDs. The default is every uncommitted change under `spec/`: list files with `git status --porcelain -- spec`, diff tracked files with `git diff HEAD -- spec`, and read untracked files whole.
-- The cited sources (`origo_goal.md`, quotes), `VISION_ORIGO` with its non-goals, and the existing objects and resolved questions.
+- Input: a git range or a list of IDs. The default is every uncommitted change under `spec/`: list files with `git status --porcelain -uall -- spec`, diff tracked files with `git diff HEAD -- spec`, and read untracked files whole.
+- Read the files the dispatch names. When it names none, read the objects in scope, their cited sources, `spec/vision.md` and the questions that affect them. Check the rest of `spec/` for duplicates and conflicts with `grep`, rather than reading it whole.
 
 ## Workflow
 
 Check each new or changed object:
 
-1. **provenance**: open the cited source and compare; no AI text phrased as the author's words; status rules.
-2. **testability**: one verifiable statement; concrete Given/When/Then; failure cases present.
-3. **scope**: consistent with `VISION_ORIGO` and its non-goals.
-4. **structure**: semantically right parent and links.
-5. **duplication**: no conflicts with existing objects or resolved questions.
+1. **provenance**: open the cited source and compare; no AI text phrased as the author's words; status rules. When the AI wrote fields of an object whose `source` is the author's, the `source` names them (e.g. `want and so_that: AI proposal`).
+2. **testability**: one verifiable statement; concrete Given/When/Then; failure cases present. Per kind of object:
+   - an `outcome` section states its outcome, who it serves, its boundaries and measurable success measures; a missing one is major
+   - a story has full Connextra fields (`actor`, `want`, `so_that`) and `significance`, and its `so_that` is consistent with the cited outcome; a missing `want`, `so_that`, `actor` or `significance` is major before approval, and an AI-written `so_that` must be named in `source`, never presented as the author's words
+   - vision sections are not judged on Given/When/Then; stories are
+3. **scope**: consistent with `VISION_ORIGO` and checked against the `out_of_scope` sections of `vision.md`.
+4. **structure**: semantically right parent and links; a story cites only `outcome` sections, and each cited section really supports the story.
+5. **duplication**: no conflicts with existing objects, sections or resolved questions.
 
 Return:
 
@@ -42,9 +45,11 @@ findings:
   - {id: REQ_EXAMPLE, severity: blocker|major|minor, check: provenance|testability|scope|structure|duplication, finding: "…", fix: "…"}
 ```
 
+When a dispatch (for example from origo-review) gives its own output shape, use that shape instead; every finding then carries a verbatim `quote`.
+
 ## Do not
 
 - Edit any file.
 - Approve; the verdict is advice, Marcin decides.
 
-Spec links: FEAT_VALIDATION, REQ_PROVENANCE
+Spec links: STORY_VALIDATE_CHANGE, REQ_PROVENANCE

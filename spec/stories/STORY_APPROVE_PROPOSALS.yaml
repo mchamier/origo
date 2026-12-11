@@ -1,0 +1,23 @@
+- id: STORY_APPROVE_PROPOSALS
+  type: story
+  title: Approve proposed vision sections and stories one by one
+  actor: [ROLE_AUTHOR]
+  want: to approve or reject each proposed section and story on its own
+  so_that: only what I approved counts as approved, and the AI never decides for me
+  vision: [VISION_TRUSTED_SPEC]
+  significance: must
+  status: proposed_by_ai
+  source: "origo_goal.md §3, §6; Marcin, 2026-11-10, vision-document brainstorm; want,
+    so_that, significance and failure_cases: AI proposal"
+  acceptance:
+    - given: proposed vision sections and stories
+      when: the author runs the approval
+      then: the sections are shown first and then the stories, each is approved or rejected
+        on its own, and only the approved ones get status approved
+  failure_cases:
+    - a rejected section is cited by stories, so they are re-linked to another outcome
+      section before the section is removed
+    - a rejected section is cited by a story that no other outcome fits, so the section
+      stays proposed_by_ai and an open question records the rejection until it is resolved
+    - the AI changes the meaning of an approved section, so the section returns to
+      proposed_by_ai

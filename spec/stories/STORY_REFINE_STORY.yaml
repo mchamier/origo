@@ -1,0 +1,21 @@
+- id: STORY_REFINE_STORY
+  type: story
+  title: Refine a story into requirements and tests
+  description: The engineer picks an approved story, the AI proposes requirements and tests
+    for it, and the engineer approves them. Formerly STORY_DECOMPOSE_FEATURE.
+  actor: [ROLE_ENGINEER]
+  want: to have an approved story refined into requirements and tests
+  so_that: a story gets detail only when someone works on it, without changing the objects
+    above it
+  vision: [VISION_GENERAL_TO_DETAILED, VISION_AGENTS_ASSIST]
+  significance: should
+  status: proposed_by_ai
+  source: "origo_goal.md §9; Marcin, 2026-11-10, vision-document brainstorm; want, so_that,
+    significance and failure_cases: AI proposal"
+  acceptance:
+    - given: an approved story
+      when: the engineer asks the AI to refine it
+      then: the AI proposes req objects whose parent chain reaches the story, and test
+        objects that verify them, and the engineer approves or rejects them
+  failure_cases:
+    - the story is not approved yet, so the AI proposes nothing and offers /origo-approve

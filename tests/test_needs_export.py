@@ -1,0 +1,111 @@
+"""Tests for the needs.json export, without Sphinx."""
+
+import json
+
+import pytest
+from support.browse import MINIMAL_ACTOR, write_browse
+
+from origo.model import LINK_FIELDS
+from origo.needs_export import dumps_needs_json, literal, to_needs_json
+from origo.sphinx_config import CORE_FIELDS, option_types
+from origo.store import load_spec
+
+
+def browse_needs(tmp_path):
+    spec, _ = load_spec(write_browse(tmp_path))
+    return spec, to_needs_json(spec)["versions"]["0"]["needs"]
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON")
+def test_four_needs(make_spec):
+    spec, _ = load_spec(make_spec(MINIMAL_ACTOR))
+    data = to_needs_json(spec)
+    assert set(data) == {"project", "current_version", "versions"}
+    assert data["project"] == "demo"
+    assert data["current_version"] == "0"
+    assert list(data["versions"]) == ["0"]
+    assert set(data["versions"]["0"]) == {"needs"}
+    needs = data["versions"]["0"]["needs"]
+    assert set(needs) == {"VISION_X", "ROLE_USER", "STORY_A", "REQ_A"}
+    assert needs["REQ_A"]["parent"] == ["STORY_A"]
+    assert needs["STORY_A"]["vision"] == ["VISION_X"]
+    assert needs["STORY_A"]["actor"] == ["ROLE_USER"]
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON")
+def test_section_and_citing_story(tmp_path):
+    spec, needs = browse_needs(tmp_path)
+    section = spec.index()["VISION_DEMO"].obj
+    need = needs["VISION_DEMO"]
+    assert need["type"] == "vision"
+    assert need["title"] == section.title == "Demo outcome – zażółć"
+    assert need["kind"] == "outcome"
+    assert need["source"] == "Marcin, *demo*"
+    assert need["content"] == literal(section.body)
+    assert need["content"].startswith("::\n\n    ")
+    story = needs["STORY_BOOKING"]
+    assert story["vision"] == ["VISION_DEMO"]
+    assert story["significance"] == "must"
+    assert story["want"] == "to book *a* `slot` _now_ |x| \\ fast"
+    assert story["so_that"] == "I keep my day"
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON")
+def test_bodies_hold_every_part(tmp_path):
+    _, needs = browse_needs(tmp_path)
+    content = needs["REQ_NO_DOUBLE_BOOKING"]["content"]
+    for text in (
+        "*bold* `code` _under_ |pipe| \\ backslash",
+        ".. note:: not a directive",
+        "- not a bullet",
+        "1. not a list",
+        "ends in::",
+        "two clients",
+        "both book one slot",
+        "the second is refused",
+        "a refused booking is not saved",
+    ):
+        assert text in content
+    question = needs["OQ_PAYMENTS"]["content"]
+    for text in (
+        "Pay on site.",
+        "Pay online",
+        "Pay by invoice",
+        "The shop has no card reader yet.",
+    ):
+        assert text in question
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON", "REQ_SPHINX_CONFIG_FROM_MODEL")
+def test_need_keys_and_json_types(tmp_path):
+    _, needs = browse_needs(tmp_path)
+    options = option_types()
+    allowed = {*CORE_FIELDS, "content", *LINK_FIELDS, *options}
+    assert "description" not in allowed
+    for need in needs.values():
+        assert set(need) <= allowed
+        for key, value in need.items():
+            if key in LINK_FIELDS or key == "implemented_by":
+                assert isinstance(value, list)
+                assert all(isinstance(item, str) for item in value)
+            else:
+                assert isinstance(value, str)
+    assert needs["REQ_NO_DOUBLE_BOOKING"]["implemented_by"] == [
+        "src/booking.py",
+        "src/calendar.py::book",
+    ]
+
+
+@pytest.mark.verifies("REQ_DOCS_BUILD_CLEAN")
+def test_empty_section_body(tmp_path):
+    _, needs = browse_needs(tmp_path)
+    assert needs["VISION_OUT_INVOICING"]["content"] == ""
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON")
+def test_json_keeps_non_ascii(tmp_path):
+    spec, _ = load_spec(write_browse(tmp_path))
+    text = dumps_needs_json(spec)
+    assert "zażółć" in text
+    assert "Wizyty – O'Brien *demo*" in text
+    assert json.loads(text)["project"] == "Wizyty – O'Brien *demo*"

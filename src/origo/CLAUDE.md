@@ -8,7 +8,7 @@ Python package. Read the root `CLAUDE.md` ground rules first.
 - **store** turns files into objects with locations and never raises on user data.
 - **rules** check relations between objects; each rule names the requirement it enforces.
 - **validate** orchestrates store and rules.
-- **needs_export** and **sphinx_config** depend on model and store only.
+- **sphinx_config** derives the Sphinx-Needs configuration from the model and depends on it alone; **needs_export** turns a spec into needs.json, using model, store and sphinx_config; **docs_project** writes the project from both.
 - **cli** is a thin wrapper.
 
 The boundary: Pydantic checks one object; rules check relations between objects.

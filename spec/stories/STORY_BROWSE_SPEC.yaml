@@ -1,0 +1,183 @@
+- id: STORY_BROWSE_SPEC
+  type: story
+  title: Browse the spec as a Sphinx-Needs site
+  description: origo compile turns the spec into a Sphinx-Needs project that imports it
+    through needimport, without an exchange format of its own. In the MVP the built site is
+    the author's and the engineer's view of the spec (VISION_INTERACTIVE).
+  actor: [ROLE_ENGINEER, ROLE_AUTHOR]
+  want: to browse the spec as a Sphinx-Needs site
+  so_that: I can follow every link in the spec in an existing tool that reads a standard
+    exchange format, not one of origo's own
+  vision: [VISION_REUSE_EXISTING_TOOLS, VISION_TRACE_TO_CODE]
+  significance: must
+  status: approved
+  source: "origo_goal.md §4 G4, §10; Marcin, 2026-11-10, vision-document brainstorm;
+    ROLE_AUTHOR as actor: Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate; description,
+    want, so_that, significance, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: a site built from a spec with no error finding
+      when: the reader opens a story's need on the site
+      then: they reach its requirements through the children link, get back to the story
+        through the parent link, and move between the story and the vision sections it
+        cites through the vision and realized_by links
+    - given: a site built from a spec with no error finding
+      when: the reader looks for any object or vision section of the spec
+      then: it has a need on the site, and each of its links shows at both ends, under the
+        link field's name at the source and under its incoming title at the target
+    - given: a spec with a test object that verifies a req
+      when: the reader opens the req's need on the site
+      then: the test object shows there through the verified_by link; tests linked only by
+        pytest markers wait for OQ_TEST_LINKING
+  failure_cases:
+    - a spec with an error finding is not compiled, and no site is built from an older
+      compile of it
+- id: REQ_COMPILE_PROJECT
+  type: req
+  title: origo compile writes a Sphinx-Needs project or refuses
+  description: "`origo compile [SPEC_DIR] [-o OUT_DIR]` writes a Sphinx-Needs project into
+    OUT_DIR: needs.json (REQ_COMPILE_NEEDS_JSON), conf.py and index.rst. SPEC_DIR defaults
+    to spec and OUT_DIR to build/docs, both resolve against the current directory, and
+    OUT_DIR is created when it is missing. conf.py enables sphinx_needs and holds the
+    configuration of REQ_SPHINX_CONFIG_FROM_MODEL as literal values, so the build needs only
+    Sphinx and sphinx-needs. index.rst holds a needtable of all needs, then one needimport
+    of needs.json per need type, each filtered to that type. The generated pages use no `..
+    role::` directive, because the need type role takes over that directive's name. Exit
+    status 0 means the project was written. Warning findings alone do not block: origo
+    compile prints them to stdout in the form of REQ_FINDING_FORMAT, writes the project and
+    exits with 0. When the spec has an error finding, origo compile prints all findings to
+    stdout in that form, writes nothing, removes the needs.json, conf.py and index.rst that
+    an earlier run left in OUT_DIR, and exits with 1. A usage error goes to stderr with exit
+    status 2."
+  parent: STORY_BROWSE_SPEC
+  implemented_by:
+  - src/origo/docs_project.py
+  - src/origo/cli.py
+  status: approved
+  source: "Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate (origo generates the project,
+    compile writes a directory, one page, a refused compile removes the old output); paths,
+    file names, streams and exit statuses: AI proposal"
+  acceptance:
+    - given: a spec with no error finding and no OUT_DIR on disk
+      when: origo compile runs with its defaults
+      then: build/docs holds needs.json, conf.py and index.rst, the exit status is 0, and
+        sphinx-build -W -b html build/docs with any output directory exits with 0
+    - given: a spec with one warning finding and no error finding
+      when: origo compile runs
+      then: the warning is printed to stdout, the project is written and the exit status
+        is 0
+  failure_cases:
+    - a spec with an error finding prints that finding to stdout, writes nothing and exits
+      with 1
+    - after a good compile, a compile of a spec with an error finding removes needs.json,
+      conf.py and index.rst from OUT_DIR, so no site can be built from the older spec
+    - an unknown option prints a usage error to stderr and exits with 2
+    - a spec with a role object builds with -W, and the generated index.rst holds no line
+      that starts with `.. role::`
+- id: REQ_COMPILE_NEEDS_JSON
+  type: req
+  title: needs.json holds one need per object and per vision section
+  description: "The needs.json that origo compile writes is in the Sphinx-Needs exchange
+    format: its key project holds the name from project.yaml, current_version is the string
+    '0', versions holds only the version '0', which holds the needs, and the file holds no
+    timestamp of the run. It holds one need per object and per vision section, and
+    needimport imports all of them with no warning. Every key of a need is a Sphinx-Needs
+    core field or a field or link that the configuration of REQ_SPHINX_CONFIG_FROM_MODEL
+    declares. A need carries its ID, type, title and status; its links under the origo field
+    names, each as a JSON array, parent included; the options of
+    REQ_SPHINX_CONFIG_FROM_MODEL that the object sets, with implemented_by as an array of
+    strings and the others as strings; and its body in the content field, with no
+    description key. A section's need has type vision, its heading text as title, and the
+    options source and kind; its body is the section body verbatim as a literal block, or
+    empty when the section body is empty. Any other need's body holds its description, its
+    acceptance items and its failure cases, and a question's need its resolution,
+    alternatives and rationale. Each part's text is present and placed so that it renders
+    literally (REQ_DOCS_BUILD_CLEAN), in no further fixed layout."
+  parent: STORY_BROWSE_SPEC
+  implemented_by:
+  - src/origo/needs_export.py
+  status: approved
+  source: "Marcin, 2026-11-02 planning session (needimport, OQ_NEEDS_INTEGRATION); field
+    mapping, JSON types and acceptance: AI proposal"
+  acceptance:
+    - given: a spec with the outcome section VISION_X, the role ROLE_R, the story STORY_A
+        that cites VISION_X with actor ROLE_R, and the req REQ_A under STORY_A
+      when: it is compiled and built
+      then: needs.json has project set to the name in project.yaml, current_version "0"
+        and the one version "0", holding exactly 4 needs; REQ_A's parent is ["STORY_A"],
+        STORY_A's vision is ["VISION_X"], and needimport imports all 4 with no warning
+    - given: a section and a story that cites it
+      when: the spec is compiled
+      then: the section's need has type vision, the heading as title, kind as an option
+        and the body as a literal block, and the story's need has vision, want, so_that
+        and significance set
+    - given: a resolved question with a resolution, two alternatives and a rationale
+      when: the spec is compiled
+      then: the question's body holds the resolution, both alternatives and the rationale
+    - given: a req with one acceptance item and one failure case
+      when: the spec is compiled
+      then: the req's body holds both
+    - given: a req whose implemented_by names two paths
+      when: the spec is compiled and built
+      then: its need keeps both as a two-item array and is imported, not dropped
+  failure_cases:
+    - a spec with an error finding leaves no needs.json in the output directory
+      (REQ_COMPILE_PROJECT)
+- id: REQ_SPHINX_CONFIG_FROM_MODEL
+  type: req
+  title: Sphinx-Needs configuration comes from the model
+  description: "sphinx_config.needs_config() derives the Sphinx-Needs configuration from the
+    model, using only settings that the installed sphinx-needs does not mark as deprecated:
+    one need type per object type with its ID prefix; one link per link field, titled at the
+    target with the incoming title of REQ_LINK_TYPES, while the back links keep the
+    Sphinx-Needs field names <field>_back; the statuses as an enum of every value of Status
+    and QuestionStatus, open and resolved included; the ID pattern of REQ_ID_FORMAT; and the
+    options, each with an explicit JSON type. The options are the model's attributes that
+    are neither need core fields (id, type, title, status and the body), link fields, nor
+    body parts: source, criticality, significance, kind, want, so_that and implemented_by.
+    implemented_by is an array of strings and every other option a string. This is the one
+    list of options; REQ_COMPILE_NEEDS_JSON refers to it."
+  parent: STORY_BROWSE_SPEC
+  implemented_by:
+  - src/origo/sphinx_config.py
+  status: approved
+  source: "origo_goal.md §8; Marcin, 2026-11-10, vision-document brainstorm; incoming
+    titles held by the model: Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate; the
+    derivation rule, the option list, the JSON types and acceptance: AI proposal"
+  acceptance:
+    - given: the model
+      when: needs_config() is called
+      then: its need types are the model's seven types with their ID prefixes, its links
+        are the six link fields with the incoming titles of REQ_LINK_TYPES, its statuses
+        are every value of Status and QuestionStatus, its ID regex is ID_PATTERN, and its
+        options are exactly the seven named, with implemented_by an array of strings
+  failure_cases:
+    - implemented_by is an option, not a link
+    - a status that is in neither Status nor QuestionStatus is not in the configuration
+    - a Sphinx build with this configuration logs no configuration or deprecation warning
+- id: REQ_DOCS_BUILD_CLEAN
+  type: req
+  title: A spec with no error finding builds with sphinx-build -W
+  description: The project that origo compile writes for a spec with no error finding
+    builds with sphinx-build -W, and its text shows literally. Every character and line
+    break of a title, an option or a body part appears unchanged in the HTML, and no part
+    of it becomes RST markup.
+  parent: STORY_BROWSE_SPEC
+  implemented_by:
+  - src/origo/needs_export.py
+  - src/origo/docs_project.py
+  status: approved
+  acceptance:
+    - given: a spec whose text holds non-ASCII letters, the characters * ` _ | and a
+        backslash, and lines that start with `.. `, `- ` or `1. ` or end in `::`
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes, and each text appears unchanged in the HTML
+    - given: a section whose body is a bullet list with an item wrapped onto a second line
+        and a word in backticks
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes, and every line of the body appears unchanged
+    - given: origo's own spec/
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes
+  failure_cases:
+    - a section with an empty body builds with no warning
+    - text that would be RST markup becomes neither markup nor a warning

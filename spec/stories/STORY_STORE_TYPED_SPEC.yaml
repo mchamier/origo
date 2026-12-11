@@ -1,0 +1,429 @@
+- id: STORY_STORE_TYPED_SPEC
+  type: story
+  title: Keep the spec as a vision document and typed, linked objects in git
+  description: The spec is the vision document spec/vision.md, whose sections carry an ID,
+    kind, status and source, plus typed, linked objects in YAML files, validated against a
+    schema.
+  actor: [ROLE_ENGINEER]
+  want: to keep the spec as a vision document and typed, linked objects in git
+  so_that: tools and coding agents can read each object by its type and follow its links,
+    and a malformed object is reported instead of misread
+  vision: [VISION_TRUSTED_SPEC, VISION_GENERAL_TO_DETAILED, VISION_INCREMENTAL]
+  significance: must
+  status: approved
+  source: "origo_goal.md §4 G2; Marcin, 2026-11-10, vision-document brainstorm; Marcin,
+    2026-11-13, persona review gate; want, so_that, significance, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: origo's own spec stored in the git repository
+      when: the engineer runs origo validate on it
+      then: origo validate reports no error finding, and every section and object loads as
+        one of the seven core types
+  failure_cases:
+    - a story file with a YAML syntax error gives a yaml-syntax error finding for that
+      file and no other finding, so origo validate exits 1
+- id: REQ_SPEC_LAYOUT
+  type: req
+  title: The loader reads the listed spec files in a fixed order and reports the others
+  description: >-
+    The loader reads project.yaml, vision.md, roles.yaml, screens.yaml and questions.yaml,
+    then stories/*.yaml sorted by name, in that order, then the unlisted YAML files sorted
+    by path by code point, and loads the objects of each file in the order they appear. In
+    M0 only project.yaml is required, and a missing vision.md, roles.yaml, screens.yaml,
+    questions.yaml or story file gives no load finding. A missing project.yaml is reported
+    per REQ_LOAD_ERRORS_AS_FINDINGS. Whether a spec is complete, for example a spec without
+    roles, is an M1 gap check.
+
+    project.yaml is a mapping with exactly the keys name, schema_version and language: name
+    and language hold non-blank text, and schema_version is the integer 0, not false.
+    Anything else gives a schema finding on project.yaml that names the problem, for
+    schema_version the supported version 0, and loading continues.
+
+    Of the non-YAML files only vision.md is read; every other non-YAML file is ignored. A
+    YAML file is one whose name ends in .yaml or .yml. Files and directories whose name
+    starts with a dot are ignored, at any depth. Every other YAML file under spec/, at any
+    depth, that is not one of the files above is unlisted. An unlisted file that does not
+    parse gives a yaml-syntax error, wherever it is, because it may hold objects. An
+    unlisted file whose top level is a mapping with a type key, or in which any list item is
+    such a mapping, is a typed file: it gives one file-placement error for the file, and so
+    does a .yml file directly in stories/ (REQ_RULE_FILE_PLACEMENT). Any other unlisted file
+    directly in spec/ gives its own unexpected-file warning, and one in a subdirectory gives
+    none. A subdirectory other than stories/, including one inside stories/ such as
+    stories/old/, gives exactly one unexpected-file warning, naming the directory, when it
+    holds no typed file at any depth, and then nothing inside it gives a warning of its own.
+    Only the topmost such directory is judged, over all depths below it, and a directory
+    nested inside it is not judged on its own.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "Marcin, 2026-11-02 planning session; Marcin, 2026-11-10, vision-document
+    brainstorm; Marcin, 2026-11-13, persona review gate and its re-check; Marcin,
+    2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for a top-level mapping; the
+    order of unlisted files, the project.yaml checks, the order within a file and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: a spec with project.yaml, vision.md, roles.yaml and story files but no
+        screens.yaml or questions.yaml, plus a CLAUDE.md that contains an example origo
+        block
+      when: the spec is loaded
+      then: the objects load in the documented order, file by file and within a file in
+        the order they appear, with no findings, and the CLAUDE.md adds no objects and no
+        findings
+  failure_cases:
+    - a spec directory that contains an unlisted notes.yaml whose items have no type key
+      gives an unexpected-file warning and otherwise loads
+    - a spec with only project.yaml, and so no vision.md, loads with no finding
+    - a project.yaml with schema_version 1, or false, gives a schema finding on
+      project.yaml that names the supported version 0, and the other files still load
+    - a project.yaml without language, or with an extra key such as colour, gives a schema
+      finding on project.yaml that names that key
+    - an unlisted spec/notes.yaml that does not parse gives a yaml-syntax error
+    - a subdirectory stories/old/ that holds only an untyped notes.yaml gives exactly one
+      unexpected-file warning, which names the directory
+    - spec/a/b/notes.yaml is untyped and spec/a/c/STORY_X.yaml holds a story, which gives
+      one file-placement error for the story file and no warning, because the topmost
+      directory spec/a/ holds a typed file at a lower depth
+    - spec/drafts/STORY_X.yaml whose top level is a single story mapping, without a list,
+      is a typed file and gives one file-placement error and no warning
+  implemented_by: [src/origo/model.py, src/origo/store.py]
+- id: REQ_OBJECT_TYPES
+  type: req
+  title: Seven core types with their attributes and values
+  description: |-
+    The model defines the seven core types vision, role, story, screen, req, test and
+    open_question. A vision object is a section of vision.md (REQ_VISION_SECTIONS): its
+    title is the heading text, its body is the text below its block, and its block holds
+    its other attributes. The other six are the YAML types. Every type requires id, title
+    and status and may have source, which a draft requires (REQ_PROVENANCE). A YAML type
+    also requires type and may have description. The other attributes per type:
+
+    | Attributes | Required on | Optional on |
+    |---|---|---|
+    | kind | vision | |
+    | body | | vision |
+    | criticality | | role, screen, req, test |
+    | acceptance, failure_cases | | role, story, screen, req, test |
+    | actor, want, so_that, significance, uses_screen | | story |
+    | vision | story | |
+    | parent | req | |
+    | verifies | test | |
+    | implemented_by | | story, req, test |
+    | resolution, alternatives, rationale, affects | | open_question |
+
+    A status is draft, proposed_by_ai, approved or suspect, except on an open_question,
+    whose status is open or resolved, and a resolved one requires resolution
+    (REQ_QUESTION_LIFECYCLE). Criticality is low, medium or high, and significance is must,
+    should or could. An acceptance item has exactly the keys given, when and then, all
+    three required and holding text. failure_cases and alternatives are lists of texts, the
+    link fields hold what REQ_LINK_TYPES says, and every other attribute holds one text.
+    A null, empty or whitespace-only value counts as missing: that is allowed where the
+    attribute is optional and a schema error where it is required, so a bare actor: or
+    failure_cases: parses like the attribute left out. A missing want, so_that, actor or
+    significance on a story is a gap for review and for the M1 gap report, not a schema
+    error.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "origo_goal.md §7; Marcin, 2026-11-02 planning session; Marcin, 2026-11-09,
+    goals-layer brainstorm; Marcin, 2026-11-10, vision-document brainstorm; Marcin,
+    2026-11-13, persona review gate; value types, the empty-value rule and failure_cases:
+    AI proposal"
+  acceptance:
+    - given: one valid object of each of the seven types, the vision as a section of
+        vision.md
+      when: the spec is loaded
+      then: every object parses as its own type
+  failure_cases:
+    - an object with type feature gives a schema finding that names feature and the seven
+      types
+    - a story with only id, type, title, status and vision parses with no finding
+    - a story with significance wont is a schema error
+    - a req with significance is a schema error
+    - a story with criticality is a schema error
+    - a req with status done gives a schema finding that names status
+    - an acceptance item with an and key gives a schema finding that names and
+    - an object without type gives a schema finding that names type
+    - a role with an empty title gives a schema finding that names title
+    - an open_question with criticality, acceptance or failure_cases gives a schema finding
+      that names that attribute
+    - "a story with a bare actor: and a bare failure_cases: parses like one without them"
+  implemented_by: [src/origo/model.py]
+- id: REQ_ID_FORMAT
+  type: req
+  title: IDs are the type prefix plus a name matching the ID pattern
+  description: "The whole ID matches
+    ^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9]+(_[A-Z0-9]+)*$, and its prefix is the
+    one fixed for the object's type: VISION for vision, ROLE for role, STORY for story,
+    SCREEN for screen, REQ for req, TEST for test and OQ for open_question. Semantic names
+    are origo's own convention, written in spec/CLAUDE.md, not a model rule, and so is the
+    _EXAMPLE suffix that marks placeholder IDs in documentation."
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  acceptance:
+    - given: a story whose id starts with REQ_
+      when: the spec is loaded
+      then: a schema finding about the ID prefix names STORY
+  failure_cases:
+    - the IDs story_003, STORY_, STORY__A and STORY-003 each give a schema finding
+    - a vision.md block with the id ROLE_X gives a schema finding about the ID prefix
+    - a story with the ID FEAT_003, the origo_goal.md §7 example, gives a schema finding,
+      because FEAT is not a prefix
+    - "an ID followed by a newline, as the YAML block scalar id: | gives, is a schema error"
+  implemented_by: [src/origo/model.py]
+- id: REQ_LINK_TYPES
+  type: req
+  title: The link table is defined once in the model
+  description: |-
+    The model defines the link table once: for each link field, its source types, its
+    targets, how many it holds, and the incoming title under which the link shows at its
+    target.
+
+    | Field | Source types | Targets | Cardinality | Incoming title |
+    |---|---|---|---|---|
+    | vision | story | vision sections with kind outcome | 1..n | realized_by |
+    | parent | req | a story or a req | exactly one ID, never a list | children |
+    | actor | story | role | 0..n | actor_of |
+    | uses_screen | story | screen | 0..n | used_by |
+    | verifies | test | req or story | 1..n | verified_by |
+    | affects | open_question | any type, vision included | 0..n | affected_by |
+    | implemented_by | story, req, test | code references, not IDs | 0..n | none |
+
+    implemented_by holds code references, which are not ID links: a code reference is a
+    path, optionally followed by a double colon and a symbol, path[::symbol]; a commit is
+    not a code reference. Where a path may point is owned by
+    REQ_RULE_IMPLEMENTED_BY_EXISTS. Every list-valued field in the table, implemented_by
+    included, also accepts a single scalar, and a null list-valued field
+    counts as empty.
+    Every value of an ID link matches the ID pattern of REQ_ID_FORMAT, so
+    vision: VISION_A, VISION_B without brackets is a schema error. That each target exists
+    and has an allowed type is checked by REQ_RULE_LINK_TARGETS.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "origo_goal.md §7; Marcin, 2026-11-10, vision-document brainstorm; incoming
+    titles in the model: Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate; code references
+    as paths only: Marcin, 2026-12-10, M0 close-out review; a scalar
+    implemented_by, null values, the ID pattern of link values, the incoming title names,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: a story with actor set to one role ID instead of a list
+      when: the spec is loaded
+      then: the story is accepted and its actor list holds that one role
+    - given: the model's seven types and its link table
+      when: the fields of each type are compared with the table
+      then: for each type, the fields that hold object IDs are exactly the table's ID-link
+        rows, all but implemented_by, with that type as a source
+    - given: the model's link table
+      when: its incoming titles are read
+      then: vision, parent, actor, uses_screen, verifies and affects have the incoming
+        titles realized_by, children, actor_of, used_by, verified_by and affected_by, and
+        implemented_by has none
+  failure_cases:
+    - a story with vision set to one section ID instead of a list is accepted
+    - a story without vision, or with an empty vision, is a schema error
+    - a story with parent is a schema error
+    - a test with an empty verifies is a schema error
+    - a req without parent is a schema error
+    - a req whose parent is a list, even of one ID, is a schema error
+    - a link field without an incoming title, or implemented_by with one, does not match the
+      link table
+    - a test whose verifies names a story is accepted
+    - a req with implemented_by set to one path instead of a list is accepted, and its
+      implemented_by holds that path
+    - "a story with vision: VISION_A, VISION_B, without brackets, is a schema error"
+  implemented_by: [src/origo/model.py]
+- id: REQ_STRICT_FIELDS
+  type: req
+  title: Spec YAML holds only plain data and the attributes the model defines
+  description: An attribute that the model does not define is an error, not silently
+    ignored. This holds for the blocks of vision.md as well as for YAML objects. Spec YAML,
+    in a YAML file or a vision.md block, is YAML 1.2 with one document and without
+    directives, anchors, aliases, merge keys or tags; a file or block that uses any of
+    them gives one yaml-syntax finding. A value that is not text where the model requires
+    text is a schema error. An unquoted value that YAML 1.2 reads as a boolean, an integer
+    or a float, or that has the form YYYY-MM-DD, is not text; quoting it makes it text.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  acceptance:
+    - given: a req with a misspelled attribute name such as acceptence
+      when: the spec is loaded
+      then: a schema finding names the unknown attribute
+  failure_cases:
+    - a vision.md block with an unknown key gives a schema finding that names the key
+    - "a file with a role that has the anchor &base and a second role with <<: *base gives
+      a yaml-syntax finding, and the file adds no objects"
+    - a story whose title is the unquoted date 2026-11-13 is a schema error
+    - a story whose unquoted title is no keeps the text no
+  implemented_by: [src/origo/model.py, src/origo/store.py]
+- id: REQ_PROVENANCE
+  type: req
+  title: A missing or blank source marks an object as AI-originated
+  description: The source attribute is optional, except that a draft requires one, and a
+    missing or blank source means that the object is AI-originated. Vision sections follow
+    the same rules as YAML objects.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "origo_goal.md §6; Marcin, 2026-11-02 planning session; Marcin, 2026-11-10,
+    vision-document brainstorm; blank sources and failure_cases: AI proposal"
+  acceptance:
+    - given: an object with status draft and no source
+      when: the spec is loaded
+      then: a schema finding says that a draft requires a source
+  failure_cases:
+    - an object with status proposed_by_ai or approved and no source loads without findings
+    - a draft section without source gives a schema finding saying that a draft requires a
+      source
+    - a draft whose source holds only spaces gives the same schema finding as one without
+      source
+  implemented_by: [src/origo/model.py, src/origo/store.py]
+- id: REQ_QUESTION_LIFECYCLE
+  type: req
+  title: Question status is open or resolved
+  description: An open_question has status open or resolved. A resolved question requires a
+    resolution, and an open question may also carry one.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "origo_goal.md §6, where an 'I don't know' answer becomes an open question;
+    Marcin, 2026-11-02 planning session, where decisions became resolved open questions
+    (OQ_DECISION_RECORDS); a resolution on an open question and failure_cases: AI
+    proposal"
+  acceptance:
+    - given: an open_question with status resolved and no resolution
+      when: the spec is loaded
+      then: a schema finding says that a resolved question requires a resolution
+  failure_cases:
+    - an open_question whose status is approved or proposed_by_ai is a schema error
+    - a resolved question with an empty resolution is a schema error
+    - an open question with a resolution loads with no finding
+  implemented_by: [src/origo/model.py]
+- id: REQ_VISION_SECTIONS
+  type: req
+  title: The loader reads the sections of vision.md
+  description: >-
+    The loader reads vision.md as UTF-8, ignoring a BOM, as a subset of CommonMark. A line
+    ends in LF, CRLF or CR. Whitespace means spaces and tabs, not no-break spaces, and a
+    blank line holds nothing but whitespace.
+
+    A fence opens at a line with 0-3 leading spaces and three or more backticks or tildes,
+    optionally followed by an info string, which in a backtick fence holds no backtick. It
+    closes only at a line with 0-3 leading spaces and at least as many of the same
+    character, followed by nothing but whitespace. Outside a fence and a block, a line that
+    starts with "<!--" after leading whitespace and is not exactly the opener "<!-- origo"
+    opens an HTML comment, which ends at the first line that contains "-->", counting its
+    own line, so a comment that opens and closes on one line hides nothing more. Inside a
+    fence or an HTML comment nothing is a heading, a block or a near-miss opener.
+
+    An ATX heading is a line with 0-3 leading spaces, 1-6 hash characters, then whitespace
+    or the end of the line, then its text. A closing run of hash characters is stripped
+    only when whitespace precedes it, so "## C#" keeps "C#", and surrounding whitespace is
+    stripped. Setext headings make no section.
+
+    A block runs from its opener, a line that is exactly "<!-- origo", to its closer, the
+    next line that is exactly "-->", ignoring surrounding whitespace at any indentation, and
+    holds a YAML mapping with the keys id, kind, status and an optional source; kind is
+    outcome, out_of_scope or context. A line inside a block that contains "-->" but is not
+    its closer gives one vision-block finding, the block adds no section, and the lines
+    after its closer are read normally. A block that meets a later "<!-- origo" line, or
+    the end of the file, before its closer is unclosed: it gives only one vision-block
+    finding, for its opener, which counts as text, and the lines after the opener are read
+    as ordinary lines, so the later "<!-- origo" line opens a new block. A near-miss opener
+    is a line outside a fence, a block and an HTML comment that is not an opener but, after
+    leading whitespace, starts with "<!--" and has text after "<!--" and optional
+    whitespace that begins with "origo" in any letter case. In this test only, a no-break
+    space counts as whitespace, so a no-break space before "<!--" or between "<!--" and
+    "origo" makes a near-miss. Examples: "<!--origo", "<!-- Origo", "<!-- ORIGO",
+    "<!-- origo:", "<!-- origo -->" and "<!--  origo". A near-miss opener gives a
+    vision-block finding and opens no block, but it opens an HTML comment. A fence still
+    open at the end of the file gives a vision-block finding if it hides at least one line
+    that is exactly "<!-- origo", by the whitespace rule above, and no finding otherwise. An
+    HTML comment that hides such a line gives a vision-block finding, whether it closes or
+    not. Whether a comment hides an opener is judged by the exact opener rule, where only
+    spaces and tabs are ignored, so a comment that hides only a line that would be the
+    opener but for a no-break space gives no finding.
+
+    A section is an ATX heading whose first non-blank following line opens a block. A block
+    that is not the first non-blank line under an ATX heading, such as a second block under
+    one heading or a block under a setext heading, gives a vision-block finding. The
+    section's title is the heading text. Its body runs from the line after its block's
+    closer to the next ATX heading that has as many or fewer hash characters than its own
+    heading, or whose first non-blank following line opens a block, or to the end of the
+    file; a deeper heading without a block stays in the body. The lines of another block in
+    that range, from its opener to its closer, are not part of the body, which goes on
+    after that closer. Only blank lines at the edges of the body are stripped, so its first
+    line keeps its indentation. A block with a vision-block finding is not read further. A
+    block whose YAML does not parse gives yaml-syntax, and an empty block, or one whose YAML
+    is a list or a scalar, gives one schema finding. A block with a vision-block,
+    yaml-syntax or schema finding adds no section, but the first of two blocks under one
+    heading still adds its section. A heading without a block is document structure, not a
+    section, and text outside sections is allowed and is not part of the spec. A section is
+    located at its heading line, and its findings follow the line rule of
+    REQ_FINDING_FORMAT. Unknown keys are owned by REQ_STRICT_FIELDS, and draft without
+    source by REQ_PROVENANCE.
+  parent: STORY_STORE_TYPED_SPEC
+  status: approved
+  source: "Marcin, 2026-11-10, vision-document brainstorm; Marcin, 2026-11-13, persona
+    review gate and its re-check; grammar details, acceptance and failure_cases: AI
+    proposal"
+  acceptance:
+    - given: a heading, a blank line, a block, and a body with a bullet list
+      when: the spec is loaded
+      then: it loads as one vision object, with the heading as its title, the block's id,
+        kind and status, and the list as its body
+  failure_cases:
+    - a block that is not the first non-blank line under a heading gives a vision-block
+      finding
+    - under "## A", a block for VISION_A, the line "Before.", a second block and the line
+      "After." give one vision-block finding, and VISION_A loads with the two lines
+      "Before." and "After." as its body
+    - an unclosed block gives a vision-block finding
+    - a block whose "-->" is missing before the next section gives one vision-block
+      finding, and the next section loads
+    - a block with a line "text -->" before its closing "-->" gives one vision-block
+      finding and adds no section, and a section after that "-->" still loads
+    - a block with a line "text -->" and no closing "-->" gives only one vision-block
+      finding, for its unclosed opener
+    - a near-miss opener such as "<!--origo", "<!-- Origo" or "<!-- origo:" gives a
+      vision-block finding and opens an HTML comment
+    - "a # line inside a fence, for both backtick and tilde fences, is not a heading"
+    - a "<!-- origo" line inside a fence opened by "```markdown" opens no block, and a line
+      "```a```" opens no fence
+    - a closing fence followed by spaces or tabs closes the fence
+    - "a YAML comment # inside a block is not a heading"
+    - a setext heading does not make a section, and a block under it gives a vision-block
+      finding
+    - a heading without a block gives no finding
+    - a section under the heading "## C#" has the title C#, also when a tab follows the "##"
+    - "a #### heading without a block inside a ### section stays in its body, and a ####
+      heading with a block ends it"
+    - a heading and a section inside a multi-line HTML comment are hidden, so the heading
+      ends no body and the section does not load, and the comment gives a vision-block
+      finding
+    - an HTML comment that opens and closes on one line, such as "<!-- note -->", hides
+      nothing after it
+    - an HTML comment that hides a "<!-- origo" line gives a vision-block finding whether
+      it closes or stays open to the end of the file, and one that hides none gives no
+      finding
+    - an HTML comment that hides only a "<!-- origo" line with a no-break space before
+      "<!--" or before "origo" gives no finding, whether it closes or stays open to the end
+      of the file
+    - an empty body is valid
+    - a body whose first line is indented keeps that indentation
+    - a block with a missing id, kind or status, or with a kind or status outside its set,
+      gives a schema error
+    - an empty block, or one whose YAML is a list or a scalar, gives one schema finding and
+      adds no section
+    - a vision.md that starts with a BOM loads like one without
+    - a vision.md with CRLF or CR line endings loads like the same file with LF
+    - spaces and tabs around the "<!-- origo" and "-->" lines are ignored at any
+      indentation
+    - a no-break space before "<!-- origo" gives a vision-block finding, and no section is
+      added
+    - a no-break space between "<!--" and "origo" gives a vision-block finding, and no
+      section is added
+    - a block whose YAML does not parse gives a yaml-syntax finding
+    - a shorter fence line, or one of the other character, does not close the fence
+    - "a # line indented by four spaces is not a heading"
+    - a fence still open at the end of the file, which hides at least one "<!-- origo" line,
+      gives a vision-block finding
+    - a fence still open at the end of the file that hides no "<!-- origo" line gives no
+      finding
+    - a heading with no text, whose first non-blank following line opens a block, gives a
+      schema error
+  implemented_by: [src/origo/model.py, src/origo/store.py]

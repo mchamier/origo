@@ -1,0 +1,49 @@
+- id: STORY_REVIEW_PROPOSALS
+  type: story
+  title: Review proposals by risk before approval
+  description: >-
+    Before the author is asked to approve proposed vision sections and objects,
+    AI reviewers read them at a depth set by what changed. New stories, requirements and
+    outcome sections get three independent personas: a requirements analyst, a skeptic and
+    an expert in the domain the proposals concern. A changed object gets one reviewer, and
+    a change to only the title or formatting gets only the deterministic checks. The
+    author sees the merged findings and approves with them in view.
+  actor: [ROLE_AUTHOR]
+  want: to see independent reviews of the proposals before I approve them
+  so_that: I approve with independent findings in view, and the review effort matches the risk of the change
+  vision: [VISION_TRUSTED_SPEC, VISION_AGENTS_ASSIST]
+  significance: must
+  status: proposed_by_ai
+  source: 'Marcin, 2026-11-13, STORY_STORE_TYPED_SPEC approval gate, translated from Polish:
+    "we need at least 3 personas for the review: a requirements analyst, a skeptic and
+    someone from the domain it concerns; only then ask for approval"; want, significance
+    and failure_cases: AI proposal; 2026-11-13, token-efficiency brainstorm: Marcin chose
+    option B, which the AI had worded as "by risk, with three personas only for new
+    stories and requirements"; so_that, tier table and acceptance: AI proposal; Marcin,
+    2026-12-08, translated from Polish: "does our review skill check at the end whether the returned
+    comments make sense?"; the verification failure case: AI proposal'
+  acceptance:
+    - given: a new story, requirement or outcome section
+      when: the approval starts
+      then: a requirements analyst, a skeptic and an expert in the proposals' domain have
+        each reviewed its current text, and the author sees the merged findings, with the
+        decisions that need the author marked, before being asked to approve
+    - given: a change that OQ_REVIEW_BEFORE_APPROVAL gives one reviewer, listed in its
+        resolution
+      when: the approval starts
+      then: one reviewer has reviewed its current text
+    - given: an object of which only the title or formatting changed
+      when: the approval starts
+      then: it is shown once the deterministic checks pass, without an AI review
+    - given: one change set with a new requirement and a changed question
+      when: the approval starts
+      then: the three personas have reviewed the requirement, one reviewer has reviewed the
+        question, and the merged findings name the tier of each
+  failure_cases:
+    - an object changes after its review, so one reviewer checks the changed text before
+      it is shown for approval
+    - two personas contradict each other, so the author sees both positions and decides
+    - a new requirement is added under an unchanged story, so the requirement gets three
+      personas and the story gets no review
+    - a finding misquotes the text or misreads a rule, so it is rejected with its reason in
+      the review record and is neither fixed nor shown to the author as a defect

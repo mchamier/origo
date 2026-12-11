@@ -1,4 +1,4 @@
-.PHONY: fmt lint typecheck test check
+.PHONY: fmt lint typecheck test validate docs check
 
 fmt:
 	uv run ruff format . && uv run ruff check --fix .
@@ -12,4 +12,10 @@ typecheck:
 test:
 	uv run pytest -q
 
-check: lint typecheck test
+validate:
+	uv run origo validate spec
+
+docs:
+	uv run origo compile spec -o build/docs && uv run sphinx-build -W -b html build/docs build/html
+
+check: lint typecheck test validate

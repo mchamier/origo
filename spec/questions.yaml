@@ -1,0 +1,897 @@
+- id: OQ_FILE_GRANULARITY
+  type: open_question
+  title: One file per object or one file per story?
+  description: Goal section 12 asks whether the spec store holds one file per object, as
+    Doorstop does, or one file per feature. Since 2026-11-10 the unit is the story.
+  status: resolved
+  source: Marcin, 2026-11-10, vision-document brainstorm
+  resolution: One file per story, spec/stories/<story id>.yaml, holding one story with its
+    requirements, tests and open questions, plus top-level files for roles, screens and
+    questions and the vision document spec/vision.md.
+  alternatives:
+    - One file per object, as Doorstop does (rejected 2026-11-02)
+    - One file per feature, plus top-level files for the vision, goals, roles, screens and
+      questions, because a feature file keeps a feature with its stories and requirements
+      together, which is easy to review and gives few files for a small app. goals.yaml was
+      added on 2026-11-09 (see OQ_GOAL_LAYER); one file per feature stayed. (decided Marcin,
+      2026-11-02 planning session; superseded 2026-11-10)
+    - One file per vision section (rejected 2026-11-10)
+    - Files per type (rejected 2026-11-10)
+  rationale: Marcin chose one file per story and stated no further reason.
+  affects: [REQ_SPEC_LAYOUT, REQ_RULE_FILE_PLACEMENT]
+- id: OQ_SCHEMA_FORMAT
+  type: open_question
+  title: Own Python schema or TRLC?
+  description: Goal section 12 asks whether the schema is an own Python definition or TRLC.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session
+  resolution: Pydantic v2 models define the schema. TRLC is rejected.
+  alternatives:
+    - TRLC
+  rationale: Pydantic is the stack proposed in goal section 12, it validates in plain
+    Python, and the same models can drive the needs.json compiler and the MCP tools.
+  affects: [REQ_OBJECT_TYPES]
+- id: OQ_SPEC_LANGUAGE
+  type: open_question
+  title: Which language is the spec written in?
+  description: Goal section 12 asks whether the spec is in Polish, English or any language.
+    "Content in the author's language" rests on origo_goal.md §7, whose example is in
+    Polish, and on the M0 design's working assumptions. Marcin confirmed the whole
+    resolution on 2026-11-04 at the M0 approval gate.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session; confirmed 2026-11-04 at the M0 approval gate
+  resolution: Keys and IDs are in English and content is in the author's language. The origo
+    repository itself is entirely English, with one exception. Example specs under examples/
+    are user data and keep the author's language.
+  alternatives:
+    - Polish only
+    - English only
+  rationale: Keys and IDs must be stable for tools, while an author describes their app best
+    in their own language.
+  affects: [STORY_DESCRIBE_APP]
+- id: OQ_NEEDS_INTEGRATION
+  type: open_question
+  title: needimport of needs.json or external needs?
+  description: Goal section 12 asks how the spec is integrated with Sphinx-Needs.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session
+  resolution: origo compiles the spec to a needs.json that Sphinx-Needs imports with
+    needimport.
+  alternatives:
+    - External needs
+  rationale: needimport reuses an existing exchange format, as goal section 6 asks, and
+    renders the full needs inside this project.
+  affects: [REQ_COMPILE_NEEDS_JSON]
+- id: OQ_CODING_AGENT
+  type: open_question
+  title: Implement through Claude Code directly or through Spec Kit?
+  description: Goal section 12 asks which coding agent implements the stories. Marcin said
+    "Claude Code directly". "Semi-automated first" comes from the M0 design; Marcin
+    confirmed it on 2026-11-04 at the M0 approval gate.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session; confirmed 2026-11-04 at the M0 approval gate
+  resolution: Claude Code directly, semi-automated first.
+  alternatives:
+    - Spec Kit
+  rationale: Avoids layering Spec Kit's own specify, plan and tasks workflow over origo's
+    spec, and keeps the first implementation bridge small.
+  affects: [STORY_IMPLEMENT_STORY]
+- id: OQ_STACK
+  type: open_question
+  title: Which technology stack?
+  description: Goal section 12 proposes Python with uv, Pydantic, the MCP Python SDK and
+    Sphinx-Needs. Marcin accepted Python, uv and Pydantic. The additions the MCP Python SDK,
+    ruamel.yaml, pytest, ruff and mypy come from the goal and the M0 design; Marcin
+    confirmed them on 2026-11-04 at the M0 approval gate.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session; confirmed 2026-11-04 at the M0 approval gate
+  resolution: Python 3.12, uv, Pydantic v2, ruamel.yaml, the MCP Python SDK, Sphinx-Needs,
+    pytest, ruff and mypy.
+  alternatives:
+    - Another language for the core
+  rationale: The goal section 12 proposal, with Python, uv and Pydantic accepted. The MCP
+    Python SDK is part of that proposal, and ruamel.yaml (for line numbers in findings)
+    and pytest, ruff and mypy (as the checks) are additions from the design.
+  affects: [STORY_STORE_TYPED_SPEC]
+- id: OQ_DECISION_RECORDS
+  type: open_question
+  title: How are design decisions recorded?
+  status: resolved
+  source: Marcin, 2026-11-02 planning session
+  resolution: Decisions are resolved open_question objects.
+  alternatives:
+    - A dedicated decision type
+    - ADR files in Markdown outside the model
+  rationale: Keeps the core a small set of types and reuses the mechanism that turns an
+    author's "I don't know" into an open question.
+  affects: [REQ_QUESTION_LIFECYCLE]
+- id: OQ_BOOTSTRAP_STRATEGY
+  type: open_question
+  title: How is origo bootstrapped?
+  status: resolved
+  source: Marcin, 2026-11-02 planning session
+  resolution: Spec-first. origo's own spec is written by hand on day 0, and each tool runs
+    on it as soon as it exists.
+  alternatives:
+    - Tools first on synthetic fixtures, with origo's own spec later
+    - Sphinx-Needs RST first, YAML later
+  rationale: Every requirement exists before its code, and the first code is not
+    undocumented, which is the drift origo is meant to prevent. The alternatives would add
+    migration work or leave early code without a spec.
+  affects: [VISION_ORIGO]
+- id: OQ_PROVENANCE
+  type: open_question
+  title: How is provenance recorded?
+  description: Goal section 6 gives every object a source or proposed_by_ai. The rule that a
+    draft object requires a source comes from the M0 design; Marcin confirmed it on
+    2026-11-04 at the M0 approval gate.
+  status: resolved
+  source: Marcin, 2026-11-02 planning session; confirmed 2026-11-04 at the M0 approval gate
+  resolution: The statuses stay as in the goal. An object without source is AI-originated,
+    and draft requires a source.
+  alternatives:
+    - A separate provenance attribute
+  rationale: Goal section 6 already gives every object source or proposed_by_ai, so no new
+    attribute is needed.
+  affects: [REQ_PROVENANCE]
+- id: OQ_PLANS_LOCATION
+  type: open_question
+  title: Where do plans live?
+  status: resolved
+  source: "Marcin, 2026-11-04, M0 Task 3 review chat; re-resolved: Marcin, 2026-12-09, repo
+    workflow brainstorm"
+  resolution: Plans and plan-time design notes live in docs/plans/, which git ignores; they
+    stay on the author's disk. Their shape is OQ_PLAN_SHAPE.
+  alternatives:
+    - Plans live in the repository under docs/plans/, because plans stay working notes and
+      the spec holds what origo commits to (decided Marcin, 2026-11-04, M0 Task 3 review
+      chat; superseded 2026-12-09)
+    - Plans live in the workspace at plans/origo/, outside git (superseded 2026-11-04)
+  rationale: "Marcin, 2026-12-09: origo's plans are the spec and its execution; a plan is a
+    working note, and design derived from the spec belongs in the spec (OQ_DESIGN_LAYER).
+    Since plans leave the repository before M0 is squashed, no plan file reaches main."
+  affects: [VISION_ORIGO, STORY_RESUME_SESSION, OQ_PLAN_SHAPE]
+- id: OQ_TEST_LINKING
+  type: open_question
+  title: Are test objects authored or harvested from code?
+  description: M0 links tests to requirements with pytest markers. It is open whether test
+    objects are authored in the spec, or harvested from the test code later. Recommendation
+    for now is to keep markers and decide when drift detection is designed.
+  status: open
+  affects: [STORY_SEE_CODE_AND_TESTS, STORY_IMPLEMENT_STORY, STORY_REFINE_STORY,
+    REQ_QUERY_TREE, REQ_QUERY_CONTEXT, STORY_BROWSE_SPEC, REQ_COMPILE_NEEDS_JSON]
+- id: OQ_ID_STYLE
+  type: open_question
+  title: Which ID style do interview-generated specs use?
+  description: origo's own spec uses semantic IDs. The style for specs generated by an
+    interview, including generated VISION_ IDs for vision sections, is open, since an author
+    never sees IDs and the agent must generate them.
+  status: open
+  affects: [STORY_DESCRIBE_APP, REQ_ID_FORMAT, STORY_VISION_FIRST]
+- id: OQ_GOAL_LAYER
+  type: open_question
+  title: How does the model record the vision above the stories?
+  description: >-
+    origo needs a top layer that says why a story exists and what is out of scope. Goals G1
+    to G6 of origo_goal.md §4 now map to stories and outcome sections.
+  status: resolved
+  source: Marcin, 2026-11-10, vision-document brainstorm
+  resolution: >-
+    The vision is a Markdown document, spec/vision.md, that replaces the earlier top-layer
+    YAML files. Its objects are sections: an ATX heading plus an HTML comment block of YAML
+    with the keys id, kind, status and an optional source; any other key is an error. The
+    block is the first non-blank line under the heading. Section IDs have the form VISION_.
+    The kind is outcome, out_of_scope or context, and a story cites only outcome sections.
+    The validator reads kind, never the heading text, and does not check the template of
+    vision.md, which the skills and spec-reviewer guard. Each section has its own status and
+    is approved on its own; when the AI changes a section's meaning, the section returns to
+    proposed_by_ai, and a typo fix keeps the status. The types goal, non_goal and feature
+    and the link satisfies are removed, and vision is the only type not stored in YAML. The
+    story is the top unit, one file per story. A story has the Connextra fields actor, want
+    and so_that, a vision link of 1..n outcome sections and a significance (must, should or
+    could), and no parent and no criticality; criticality stays on requirements and the
+    other YAML types. The schema requires only id, type, title, status and vision on a
+    story, and a missing want, so_that, actor or significance is a gap for review. A coding
+    agent gets vision.md and one story file, and origo-implement still implements one
+    approved requirement at a time. Implementation by a coding agent is out of scope for the
+    MVP (VISION_OUT_IMPLEMENTATION_IN_MVP), and STORY_IMPLEMENT_STORY has significance
+    should. Accepted compromise: the top layer is prose, so its coverage is only partly
+    machine-checked. Deterministic checks cover section IDs, kind, statuses, citations and
+    scope; whether a cited section supports a story is judged by spec-reviewer; drift
+    computed from section hashes belongs to OQ_SUSPECT_SEMANTICS and is outside M0. File
+    layout: see OQ_FILE_GRANULARITY. Out of scope: see OQ_OUT_OF_SCOPE.
+  alternatives:
+    - The old resolution, replaced on 2026-11-10. Two new core types, goal and non_goal,
+      live in goals.yaml, because goals above the features answer why a feature exists,
+      catch scope creep and set the working order from goals to features to spec to code. A
+      feature links to one or more goals with satisfies, a 1..n n:m link, and has no parent.
+      A goal has significance (must, should or could), a description and a list of success
+      criteria, and the schema accepts a goal with only a title. The AI may propose goals as
+      proposed_by_ai, and a goal the AI proposes in an interview has no source until the
+      author confirms it. A human approves goals before features (Marcin for origo's own
+      spec). For rejecting wont as a significance value Marcin gave the reason in the
+      alternatives. He stated no further reason for the other rejected alternatives.
+      (decided Marcin, 2026-11-09, goals-layer brainstorm; superseded 2026-11-10)
+    - A parent hierarchy from goal to feature (rejected 2026-11-09)
+    - Given/When/Then on goals (rejected 2026-11-09)
+    - A priority field (rejected 2026-11-09)
+    - One importance scale for all types (rejected 2026-11-09)
+    - wont as a significance value (a won't is a non_goal object, so the interviewer can
+      point to it) (rejected 2026-11-09)
+    - Goals only from the author (rejected 2026-11-09)
+    - Features as groups of stories (rejected 2026-11-10)
+    - Stories first, grouped later (rejected 2026-11-10)
+    - One file per vision section (rejected 2026-11-10)
+    - Files per type (rejected 2026-11-10)
+    - The Connextra sentence in the description (rejected 2026-11-10)
+    - The 2026-11-09 story plus a vision link (rejected 2026-11-10)
+    - Status in front matter (rejected 2026-11-10)
+    - A commit as approval (rejected 2026-11-10)
+    - Significance on sections (rejected 2026-11-10)
+    - No significance (rejected 2026-11-10)
+    - Criticality on stories as the impact of a failure (rejected 2026-11-10)
+    - Criticality copied from the features (rejected 2026-11-10)
+    - An anchor in the heading (rejected 2026-11-10)
+    - A registry in front matter (rejected 2026-11-10)
+    - An out_of_scope section without kind (rejected 2026-11-10)
+    - '"outcome: true" next to out_of_scope (rejected 2026-11-10)'
+    - A block that must follow the heading with no blank line between them
+      (rejected 2026-11-10)
+    - Sphinx-Needs need directives in MyST Markdown. The comment block keeps the document
+      plain Markdown (the AI's reason; Marcin had the option recorded as rejected).
+      (rejected 2026-11-10)
+  rationale: >-
+    Marcin said, translated from Polish: "Goals make no sense in this form; we change them
+    into a file with the vision, a normal Markdown document with sections that describe the
+    vision, the goal of the project and what we want to achieve. From it we create user
+    stories, from the user stories the specification, and from there on as before." On what
+    to implement he said (also translated from Polish): "For now it does not have to be
+    implemented; for now we want to build the structure and write out requirements, stories
+    and so on." He chose these from multiple-choice questions and stated no further reason:
+    the story as the top unit, with no features; one file per story; the story fields;
+    status per section; the section syntax; the section IDs; the three values of kind; and
+    the minimal story and its gaps. That the validator does not check the template of
+    vision.md is part of the plan he approved on 2026-11-10, with no separate reason
+    recorded. The accepted compromise was raised by the skeptic persona in the AI's analysis
+    and is part of the plan he approved on 2026-11-10. The AI wrote the trade-offs it gave
+    with the options; they are not recorded.
+  affects: [VISION_ORIGO, ROLE_CODING_AGENT, REQ_SPEC_LAYOUT, REQ_OBJECT_TYPES,
+    REQ_ID_FORMAT, REQ_LINK_TYPES, REQ_STRICT_FIELDS, REQ_PROVENANCE, REQ_VISION_SECTIONS,
+    REQ_FINDING_FORMAT, REQ_LOAD_ERRORS_AS_FINDINGS, REQ_RULE_FILE_PLACEMENT,
+    REQ_RULE_LINK_TARGETS, REQ_RULE_UNIQUE_IDS, REQ_COMPILE_NEEDS_JSON,
+    REQ_SPHINX_CONFIG_FROM_MODEL, REQ_DOCS_BUILD_CLEAN, STORY_VISION_FIRST,
+    STORY_STORE_TYPED_SPEC, STORY_REFINE_STORY, STORY_IMPLEMENT_STORY, STORY_BROWSE_SPEC,
+    STORY_APPROVE_PROPOSALS, VISION_OUT_IMPLEMENTATION_IN_MVP, STORY_CHANGE_MARKS_SUSPECT,
+    STORY_RESUME_SESSION]
+- id: OQ_DEPENDENCY_GRAPH
+  type: open_question
+  title: Which unit forms the dependency graph, and how is a dependency declared?
+  description: Marcin said on 2026-11-09 that features form a dependency graph, and the
+    question was then called OQ_FEATURE_DEPENDENCIES. Since 2026-11-10 there are no
+    features, so it is open which unit forms the graph, and the model has no link for it
+    yet. Recommendation is to decide when the first story, outcome section or requirement
+    needs to name another.
+  status: open
+  affects: [VISION_GENERAL_TO_DETAILED, STORY_STORE_TYPED_SPEC]
+- id: OQ_DESIGN_LAYER
+  type: open_question
+  title: How are architecture and design captured between the spec and the code?
+  description: VISION_AGENTS_ASSIST carries the work from the spec into architecture and
+    design and then into code. The model has no object type for the design layer yet.
+    Recommendation is to decide when an agent first needs to record a design. Marcin decided
+    the location on 2026-12-09. Design derived from the spec is kept in the repository,
+    and plan-time design notes are not (OQ_PLANS_LOCATION). Still open is its object type
+    and form.
+  status: open
+  affects: [VISION_AGENTS_ASSIST, STORY_IMPLEMENT_STORY]
+- id: OQ_OUT_OF_SCOPE
+  type: open_question
+  title: How does the model record what is out of scope?
+  description: M0 kept non-goals in the vision text. It was open whether the model needs a
+    way to record them as objects. Since 2026-11-10 they are sections of the vision
+    document.
+  status: resolved
+  source: Marcin, 2026-11-10, vision-document brainstorm
+  resolution: Out-of-scope items are typed sections of spec/vision.md with kind
+    out_of_scope, each with its own ID and status, which no story may cite
+    (REQ_RULE_LINK_TARGETS). See OQ_GOAL_LAYER.
+  alternatives:
+    - Non-goals stay in the vision text (M0 practice while this question was open;
+      superseded 2026-11-09)
+    - Non-goals are non_goal objects, stored in goals.yaml, because a non_goal object can be
+      pointed at by the interviewer, and goals catch scope creep (see OQ_GOAL_LAYER).
+      (decided Marcin, 2026-11-09, goals-layer brainstorm; superseded 2026-11-10)
+    - An out_of_scope section without kind (rejected 2026-11-10)
+    - '"outcome: true" next to out_of_scope (rejected 2026-11-10)'
+  rationale: Marcin chose out-of-scope sections and stated no further reason.
+  affects: [VISION_OUT_CODE_ENGINE, VISION_OUT_NEW_FORMAT_STANDARD,
+    VISION_OUT_OWN_UI_IN_MVP, VISION_OUT_FULL_ISO_26262,
+    VISION_OUT_REQIF_AND_ENTERPRISE_IN_MVP, VISION_OUT_IMPLEMENTATION_IN_MVP,
+    REQ_RULE_LINK_TARGETS]
+- id: OQ_AGENT_PACKAGING
+  type: open_question
+  title: How does origo ship its agent side to users?
+  description: "Options are a Claude Code plugin with skills, agents and MCP config, MCP
+    prompts, or both. The .claude directory in this repository is the prototype.
+    Recommendation (AI proposal): if shipped as a plugin, each agent declares its model in
+    its definition, and the dispatching skill picks model and effort from the task: a script
+    for mechanical steps, a small model for search, a mid model for exact briefs and single
+    reviews, the largest model with high effort for design, spec writing and multi-persona
+    review, as origo's own CLAUDE.md does since 2026-12-08."
+  source: "Marcin, 2026-12-08, model choice per task; rule: AI proposal"
+  status: open
+  affects: [STORY_DESCRIBE_APP, STORY_IMPLEMENT_STORY, VISION_AGENTS_ASSIST]
+- id: OQ_APPROVE_RESOLVED_QUESTIONS
+  type: open_question
+  title: Should approval also cover resolved questions, and must they have a source?
+  description: /origo-approve collects only proposed_by_ai objects, so resolved questions
+    never reach Marcin's gate. Only the free-text source tells a resolution Marcin made from
+    one an agent recorded. Recommendation is that /origo-approve also lists resolved
+    questions for confirmation, and that a resolved question requires a source. The
+    requirement statement of REQ_QUESTION_LIFECYCLE stays as it is until this is decided.
+  status: open
+  affects: [REQ_QUESTION_LIFECYCLE, REQ_PROVENANCE, STORY_APPROVE_PROPOSALS]
+- id: OQ_OPEN_QUESTIONS_REPORT
+  type: open_question
+  title: Does origo validate list the open questions?
+  description: STORY_UNKNOWN_BECOMES_QUESTION says the question is listed in the validation
+    report. The acceptance of STORY_VALIDATE_CHANGE said so too, until
+    OQ_VALIDATE_CHANGE_EDGE_CASES (1) left only that open questions do not fail validation.
+    No requirement lists them, and the M0 findings (error or warning) have no place for
+    them. Recommendation is a gap report in M1, the same report OQ_VISION_COVERAGE
+    recommends.
+  status: open
+  affects: [STORY_VALIDATE_CHANGE, STORY_UNKNOWN_BECOMES_QUESTION]
+- id: OQ_SUSPECT_SEMANTICS
+  type: open_question
+  title: How far does suspect propagate and which edits trigger it?
+  description: Open points are whether suspect passes on from a changed story's requirements
+    to finer requirements and to the tests that verify them, and whether a typo fix or a
+    change to a not yet approved child counts. It is also open whether a change of meaning
+    in a vision section marks the stories that cite it, for example by comparing a hash of
+    the section's text. origo-spec keeps the status on a typo fix. Recommendation is that a
+    change of meaning marks all descendants suspect, and a typo fix marks none.
+  status: open
+  affects: [STORY_CHANGE_MARKS_SUSPECT, VISION_TRACE_TO_CODE]
+- id: OQ_SOURCE_MEANING
+  type: open_question
+  title: What does an origo_goal.md citation in source assert?
+  description: >-
+    origo_goal.md was drafted with an assistant and adopted by Marcin. A source of
+    origo_goal.md §N therefore means adopted by Marcin, not written by him. Because source
+    is per object, AI-written fields under objects that cite origo_goal.md look derived from
+    it once approved. Recommendation is to cite origo_goal.md only for content the section
+    states, and to leave elaboration without source. Interim practice, in use until this is
+    decided: when the AI adds fields to an object whose source is the author's, the source
+    names those fields, for example "origo_goal.md §9; want and so_that: AI proposal", and
+    the note stays until the author confirms the fields in their own words.
+  status: open
+  affects: [REQ_PROVENANCE]
+- id: OQ_VISION_COVERAGE
+  type: open_question
+  title: Does origo validate warn about outcome sections that no story cites?
+  description: A story must cite an outcome section, but nothing requires an outcome section
+    to be cited by a story. Open is whether origo validate warns about outcome sections that
+    no story cites, or whether a gap report lists them. Recommendation is the M1 gap report.
+  status: open
+  affects: [REQ_RULE_LINK_TARGETS, VISION_TRACE_TO_CODE]
+- id: OQ_REVIEW_BEFORE_APPROVAL
+  type: open_question
+  title: How are proposals reviewed before the author approves them?
+  description: Until 2026-11-13 proposals reached the approval gate after one spec-reviewer
+    pass with five generic checks (provenance, testability, scope, structure and
+    duplication). At the STORY_STORE_TYPED_SPEC gate, Marcin asked whether the story and its
+    requirements had been reviewed, and set the rule in the resolution.
+  status: resolved
+  source: "Marcin, 2026-11-13, STORY_STORE_TYPED_SPEC approval gate; Marcin, 2026-11-13,
+    token-efficiency brainstorm; the tier-2 and tier-3 field lists and the fix check: AI
+    proposal; Marcin, 2026-12-08, review-findings question; verification wording: AI
+    proposal"
+  resolution: >-
+    Proposals are reviewed by risk before the author is asked to approve. A new
+    story, requirement or outcome section is reviewed independently by three personas: a
+    requirements analyst, a skeptic and an expert in the domain the proposals concern. A
+    change to the content or provenance of an existing object or section (description,
+    acceptance, failure cases, want, so_that, source, significance, criticality, link
+    fields, a section body or kind, an ID rename, or a question's resolution, alternatives
+    or rationale) gets one reviewer, and so do a deleted object, whose reviewer checks for
+    dangling links, and a new object of any other type (role,
+    screen, test, open question, context or out_of_scope section). A change to the title
+    or formatting alone gets only the deterministic checks. One reviewer checks the fixes
+    after a review. Each finding is verified against the current text, the spec rules and
+    the cited source before it is fixed or shown; a rejected finding keeps its reason in
+    the review record. The author is asked only after the findings are merged and the
+    AI-written text is fixed. The review is its own skill, origo-review, which
+    origo-approve requires, and origo's spec describes it in STORY_REVIEW_PROPOSALS.
+  alternatives:
+    - Before the author is asked to approve, at least three personas review the proposals
+      independently, always including a requirements analyst, a skeptic and an expert in
+      the domain the proposals concern, because Marcin wanted independent views before
+      approving (decided Marcin, 2026-11-13, STORY_STORE_TYPED_SPEC approval gate;
+      superseded 2026-11-14)
+    - Every gate stays and only gets slimmer inputs and cheaper models (rejected
+      2026-11-13, token-efficiency brainstorm)
+    - One spec-reviewer pass with its five generic checks as the only review before the
+      gate, because the M0 design placed spec-reviewer after spec changes and before
+      /origo-approve (decided Marcin, 2026-11-02 planning session; superseded 2026-11-13)
+    - The review as steps inside origo-approve (rejected 2026-11-13, because skills are
+      atomic)
+    - The review as a process rule in CLAUDE.md only, outside the spec (rejected 2026-11-13)
+  rationale: 'Marcin said, translated from Polish: "We need at least 3 personas for the
+    review: a requirements analyst, a skeptic and someone from the domain it concerns; only
+    then ask for approval." He added that skills must be atomic, and asked whether origo''s
+    own spec should describe the review as a story. On 2026-11-13 he approved the design
+    with a separate skill and a story. On 2026-11-13 review agents used about 28% of the
+    largest session''s weighted tokens, at 200-400k context each. Marcin chose option B, which the AI had worded as "by risk,
+    with three personas only for new stories and requirements". On 2026-12-08 Marcin asked
+    whether the review checks that returned findings make sense; until then only the plan
+    reviews were checked that way, by hand.'
+  affects: [STORY_REVIEW_PROPOSALS, STORY_APPROVE_PROPOSALS]
+- id: OQ_SPEC_FORMAT_EDGE_CASES
+  type: open_question
+  title: How does the spec format handle the inputs that the 2026-11-13 persona review found
+    unpinned?
+  description: On 2026-11-13 three personas, a requirements analyst, a skeptic and an expert
+    in spec-as-code tooling, reviewed STORY_STORE_TYPED_SPEC and its requirements before
+    Marcin's approval, as OQ_REVIEW_BEFORE_APPROVAL requires. Four of their findings needed
+    his decision. REQ_OBJECT_TYPES gave criticality, acceptance and failure_cases to every
+    YAML type, while M0 Task 4 gives an open_question none of them. A story in an unlisted
+    YAML file was lost with only a warning. Any sub-heading ended a section's body. A
+    heading inside an HTML comment counted as a heading. The re-check of the fixes the same
+    day found three more points that needed him. A closed HTML comment could still hide a
+    section without a finding, one schema typo set off findings in other rules, and a
+    typed file in a subdirectory was lost with only a warning.
+  status: resolved
+  source: Marcin, 2026-11-13, STORY_STORE_TYPED_SPEC persona review gate and its re-check
+  resolution: >-
+    (1) An open_question has no criticality, acceptance or failure_cases. Role, screen, req
+    and test carry criticality, acceptance and failure_cases, and a story carries
+    acceptance and failure_cases but no criticality. (2) A YAML file (.yaml or .yml)
+    anywhere under spec/ that is not one of the listed files, and whose name and
+    directories do not start with a dot, is unlisted; file and directory names that start
+    with a dot are ignored. An unlisted file that does not parse gives a yaml-syntax error,
+    because it may hold objects. An unlisted file in which any list item is a mapping with
+    a type key gives one file-placement error for the file, naming where its first typed
+    item belongs, and a .yml file under stories/ is a file-placement error. Any other
+    unlisted file gives an unexpected-file warning. A subdirectory other than stories/,
+    including a subdirectory of stories/ such as stories/old/, gives one unexpected-file
+    warning when it holds no typed file at any depth. (3) A section's body runs from the
+    line after its block's "-->" to the next ATX heading, outside a fence and outside an
+    HTML comment, that has as many or fewer "#" characters than the section's heading or
+    that opens a section, or to the end of the file. A deeper sub-heading without a block
+    stays in the body. (4) Other HTML comments hide their content like a fence. A line
+    outside a fence that starts with "<!--" after leading whitespace and is not exactly the
+    opener
+    "<!-- origo" opens an HTML comment, which ends at the first line that contains "-->";
+    inside it nothing is a heading or a block. A near-miss opener opens such a comment and
+    also gives its vision-block finding. A comment that opens and closes on one line hides
+    nothing more. An HTML comment that hides a line that is exactly "<!-- origo", after
+    the opener and closer whitespace rule, gives a vision-block finding at the comment's
+    opening line, whether the comment closes or not. (5) An object or section left out for
+    a finding, if its ID is valid, still counts as existing under that ID for
+    REQ_RULE_UNIQUE_IDS, REQ_RULE_FILE_PLACEMENT and REQ_RULE_LINK_TARGETS, whatever the
+    finding was, a schema finding or the file-placement error of a typed unlisted file. A
+    link to it is not checked against its type or kind, so one typo gives one finding. A
+    block with a vision-block finding is not read as YAML, and a file with a yaml-syntax
+    finding has no items, so both count for nothing. For file placement, a left-out item
+    counts under the type it declares when that type is one of the seven.
+    REQ_LOAD_ERRORS_AS_FINDINGS owns the rule.
+  alternatives:
+    - Every YAML type, open_question included, carries criticality, acceptance and
+      failure_cases, because origo_goal.md §7 lists them as common attributes (rejected
+      2026-11-13)
+    - Every unlisted YAML file gives only an unexpected-file warning (decided Marcin,
+      2026-11-02 planning session; superseded 2026-11-13)
+    - A section's body runs to the next ATX heading outside a fence (decided Marcin,
+      2026-11-10, vision-document design; superseded 2026-11-13)
+    - Other HTML comments are plain text (rejected 2026-11-13)
+    - Only an HTML comment still open at the end of the file gives a finding for a hidden
+      "<!-- origo" line (decided Marcin, 2026-11-13, persona review gate; superseded
+      2026-11-13)
+    - An HTML comment that hides an opener gives a warning instead of an error (rejected
+      2026-11-13)
+    - A closed HTML comment that hides an opener gives no finding, and a failure case pins
+      that silent loss (rejected 2026-11-13)
+    - The rules see only loaded objects, and the further findings that one left-out object
+      sets off are intended (rejected 2026-11-13)
+    - A subdirectory other than stories/ only gives an unexpected-file warning, and its
+      files are not read (rejected 2026-11-13)
+    - An unlisted file that does not parse gives only an unexpected-file warning (rejected
+      2026-11-13)
+  rationale: Marcin chose the recommended option for each in the review dialog on
+    2026-11-13 and stated no further reason.
+  affects: [REQ_OBJECT_TYPES, REQ_SPEC_LAYOUT, REQ_RULE_FILE_PLACEMENT, REQ_VISION_SECTIONS,
+    REQ_FINDING_FORMAT, REQ_LOAD_ERRORS_AS_FINDINGS, REQ_RULE_UNIQUE_IDS,
+    REQ_RULE_LINK_TARGETS]
+- id: OQ_PLAN_SHAPE
+  type: open_question
+  title: What shape does a plan take?
+  description: Until 2026-11-13 a plan was one Markdown file that grew with every
+    amendment. The M0 plan reached 93 KB (113 KB by 2026-11-14) and its design 60 KB. On
+    2026-11-13, one agent that rewrote both to follow the vision document used about 22%
+    of the weighted tokens of the largest session, and agents had read plan files about
+    3.5 MB in all.
+  status: resolved
+  source: "Marcin, 2026-11-13, token-efficiency brainstorm (P1: an index plus one brief of
+    about 10 KB per task, changes appended instead of rewritten); the index and design
+    caps, the cutoff date and the design rule: AI proposal; figures: AI measurement of
+    the session transcripts, 2026-11-13"
+  resolution: A plan is a short index, docs/plans/<date>-<topic>-plan.md, with the goal,
+    the constraints, a status line and one checkbox line per task. Each task has one
+    brief, docs/plans/<date>-<topic>/task-<n>.md, which its implementer reads instead of
+    the whole plan. A change to an approved plan is appended to the index's Amendments
+    section and edits the affected briefs; a plan or design is never rewritten whole. A
+    design cites spec IDs and does not restate spec text. For plans from 2026-11-13 on,
+    an index or a brief is at most 10 KB and a design at most 15 KB.
+  alternatives:
+    - One plan file with a size cap and appended amendments (rejected 2026-11-13; reason,
+      an AI proposal, every agent would still read the whole file)
+    - One plan file without a cap, rewritten as the work changed (the practice until
+      2026-11-13, as for the M0 plan)
+  rationale: Marcin chose the index with briefs after the measurement above. The SDD
+    ledger already extracted one brief per task, so the shape records what execution did
+    anyway.
+  affects: [OQ_PLANS_LOCATION]
+- id: OQ_QUERY_ON_SPEC_ERRORS
+  type: open_question
+  title: How do query commands behave on a spec with errors, and which tests do they show?
+  status: resolved
+  source: "Marcin, 2026-12-08, persona-review gate dialog; wording: AI proposal"
+  resolution: "A finding blocks a query only when it touches the slice: it names or lies
+    inside an object that would be printed, or it is a file-level finding (`yaml-syntax`,
+    `file-shape`, or a finding that a file is not valid UTF-8) on a file that holds such an
+    object or the requested ID (REQ_QUERY_ERRORS defines when a file holds one). Then the command
+    prints the blocking findings to stderr, nothing to stdout, and exits with status 1.
+    Other findings do not block: the output is printed, stderr gets the one line `<n>
+    error(s) elsewhere; run origo validate`, and the exit status is 0. Warnings never block
+    and are not printed. origo tree and origo context show the `test` objects of the spec;
+    tests linked by pytest markers wait for OQ_TEST_LINKING."
+  alternatives:
+    - Refuse on any error, like origo compile (rejected 2026-12-08)
+    - Answer from what loaded and exit 1 on any error (rejected 2026-12-08)
+    - Leave tests out until OQ_TEST_LINKING is resolved (rejected 2026-12-08)
+  rationale: Marcin chose the blocking rule and the test rule in the gate dialog and stated
+    no further reason. The AI reviewers, three personas, found that refusing on any error
+    pushes agents back to whole files mid-edit, against principle 8, and that origo's own
+    spec holds no test objects yet.
+  affects: [REQ_QUERY_ERRORS, REQ_QUERY_TREE, REQ_QUERY_CONTEXT]
+- id: OQ_VALIDATE_CHANGE_EDGE_CASES
+  type: open_question
+  title: How do origo validate and its rules handle the points that the 2026-12-09 persona
+    review of STORY_VALIDATE_CHANGE found unpinned?
+  description: On 2026-12-09 three personas, a requirements analyst, a skeptic and an expert
+    in spec-as-code tooling, reviewed STORY_VALIDATE_CHANGE, its seven requirements and
+    VISION_TRUSTED_SPEC before Marcin's approval, as OQ_REVIEW_BEFORE_APPROVAL requires.
+    Six findings needed his decision. The story promised completeness rules and a check of
+    every change, while its requirements gave on-demand consistency rules only. The
+    approved REQ_QUERY_ERRORS said origo validate prints findings to stderr. The JSON
+    output had no shape. An unlisted file holding one object as a top-level mapping was
+    lost with only a warning. A typo in a type key gave several findings. A test with
+    verifies targets in two story files had no defined home.
+  status: resolved
+  source: "Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review gate dialog; wording:
+    AI proposal"
+  resolution: >-
+    (1) STORY_VALIDATE_CHANGE keeps the scope of origo_goal.md §4 G3. A new requirement
+    makes origo validate run automatically after every change an agent makes to a spec
+    file, with a file tool or a shell command, deletions and moves included, and the
+    completeness rules come with the gap report in M1. The interview criterion of §10 stays
+    a success measure of VISION_NON_ENGINEERS_SPECIFY, and the listing of open questions
+    waits for OQ_OPEN_QUESTIONS_REPORT. (2) origo validate prints findings, the summary
+    line and the JSON document to stdout, and usage errors to stderr. REQ_QUERY_ERRORS
+    keeps printing its blocking findings to stderr, in the line format of origo validate.
+    (3) With --format json, stdout holds one JSON object with the keys findings, errors and
+    warnings, and no summary line. (4) An unlisted YAML file whose top level is a mapping
+    with a type key is a typed file, like one in which a list item is such a mapping, and
+    gives one file-placement error. This extends part (2) of OQ_SPEC_FORMAT_EDGE_CASES.
+    (5) For file placement, a left-out item whose type is missing or is not one of the
+    seven counts under the type its valid ID prefix names, so a typo in the type key gives
+    one finding. This extends part (5) of OQ_SPEC_FORMAT_EDGE_CASES. (6) A test belongs in
+    a story file that holds at least one of its verifies targets; for an unlisted file the
+    home named is that of its first verifies target.
+  alternatives:
+    - Narrow STORY_VALIDATE_CHANGE to on-demand consistency checks and give triggering and
+      completeness their own stories (rejected 2026-12-09)
+    - Add gap rules with a blocking severity to M0 (rejected 2026-12-09)
+    - Only the agent's file-writing tools trigger the automatic run, and shell commands,
+      scripts and deletions are not covered (rejected 2026-12-09)
+    - origo validate prints findings to stderr, as REQ_QUERY_ERRORS said (rejected
+      2026-12-09)
+    - The JSON output is a bare array of findings (rejected 2026-12-09)
+    - An unlisted file with a top-level mapping keeps only the warning, pinned by a failure
+      case (rejected 2026-12-09)
+    - A left-out item counts for placement only under a declared type that is one of the
+      seven, and a type typo gives several findings (rejected 2026-12-09)
+    - The first verifies target alone decides a test's home (rejected 2026-12-09)
+  rationale: Marcin chose the recommended option for each in the gate dialog and stated no
+    further reason. The reviewers found that linters print findings to stdout so that the
+    JSON output can be piped, that counts in the JSON object spare consumers a second
+    pass, and that both placement fixes keep the rule that one typo gives one finding.
+  affects: [STORY_VALIDATE_CHANGE, VISION_TRUSTED_SPEC, REQ_VALIDATE_CLI, REQ_VALIDATE_ON_EDIT,
+    REQ_FINDING_FORMAT, REQ_LOAD_ERRORS_AS_FINDINGS, REQ_RULE_FILE_PLACEMENT,
+    REQ_RULE_UNIQUE_IDS, REQ_RULE_LINK_TARGETS, REQ_RULE_PARENT_ACYCLIC, REQ_QUERY_ERRORS,
+    REQ_SPEC_LAYOUT, OQ_SPEC_FORMAT_EDGE_CASES, OQ_OPEN_QUESTIONS_REPORT]
+- id: OQ_MERGE_POLICY
+  type: open_question
+  title: How does a change reach main?
+  status: resolved
+  source: "Marcin, 2026-12-09, repo workflow brainstorm (squash per story; option A, every
+    change through a branch); branch names, merge conditions and archive tag: AI proposal
+    accepted in the same chat; Marcin, 2026-12-10, M0 final branch review (the squash
+    Refs keep only the IDs the commit-msg check accepts)"
+  resolution: Every change reaches main as one squash commit of one branch. A story's
+    branch, story/<name>, carries everything the story needs, its spec, approval and code.
+    Other work uses a topic branch, ai/<topic>, spec/<topic> or docs/<topic>, also
+    squashed. The squash commit says what can now be done and why. Its Refs lists, each
+    once, the IDs of the Refs lines of the branch's commits that the commit-msg check
+    accepts on the squash, the IDs in the spec at the branch's head and the IDs the squash
+    removes; an ID that the branch created and removed again, or that no longer matches
+    the ID pattern, is left out, and a branch whose commits carry none gives none. Before
+    the commit, the branch has had its final whole-branch review
+    and make check passes on the squashed result. After it, the branch is tagged
+    archive/<branch> locally and deleted. Only main is pushed.
+  alternatives:
+    - "Squash per plan (rejected 2026-12-09; reason, an AI proposal: few, large commits
+      whose message says little)"
+    - "Squash per plan task (rejected 2026-12-09; reason, an AI proposal: main lists steps,
+      not functionality)"
+    - "Squash per story, with small changes committed directly to main (rejected by Marcin
+      2026-12-09, option B: main would mix features and small edits)"
+    - Merge commits or fast-forward (the practice until 2026-12-09; every working commit
+      stays in main)
+    - "The squash Refs lists every ID of the Refs lines of the branch's commits, each once,
+      because the union keeps every ID findable on main with git log --grep (decided
+      Marcin, 2026-12-09, repo workflow brainstorm, an AI proposal accepted; superseded
+      2026-12-10)"
+    - "Keep the union and let the commit-msg check accept every ID of the branch's history
+      on a squash (rejected 2026-12-10; reason, an AI proposal: more code and a weaker
+      check, and IDs of retired prefixes would need a looser ID pattern)"
+  rationale: Marcin wants main to read as the functionality as it was added. Branch commits
+    keep their detailed reasons under the archive tag, and the Refs keep every ID of main's
+    spec findable on main with git log --grep, which the origo-trace skill uses to list an
+    ID's commits. An ID that the branch created and removed never existed on main, so main
+    needs no pointer to it, and the commit-msg check refuses it, because it accepts only IDs
+    of the spec and IDs the commit removes; the M0 squash would have carried 27 such IDs.
+  affects: [STORY_SEE_CODE_AND_TESTS]
+- id: OQ_BROWSE_SPEC_EDGE_CASES
+  type: open_question
+  title: How do origo compile and the Sphinx-Needs site handle the points that the
+    2026-12-09 persona review of STORY_BROWSE_SPEC found unpinned?
+  description: On 2026-12-09 three personas, a requirements analyst, a skeptic and an expert
+    in docs-as-code traceability with Sphinx-Needs, reviewed STORY_BROWSE_SPEC and its four
+    requirements before Marcin's approval, as OQ_REVIEW_BEFORE_APPROVAL requires. Five
+    findings needed his decision. No requirement produced the Sphinx project the story's
+    acceptance opens. VISION_INTERACTIVE names the rendered pages as the author's MVP
+    interface, while the story served only the engineer. A refused compile left an older
+    needs.json for Sphinx to render. The incoming link titles were not held by the model.
+    REQ_COMPILE_DETERMINISTIC named no consumer.
+  status: resolved
+  source: "Marcin, 2026-12-09, STORY_BROWSE_SPEC persona review gate dialog; wording: AI
+    proposal"
+  resolution: >-
+    (1) origo generates the Sphinx-Needs project: origo compile writes needs.json, conf.py
+    and index.rst into one output directory, build/docs by default, and the build is a
+    plain sphinx-build -W of that directory (REQ_COMPILE_PROJECT). The site is one page: a
+    needtable, then one needimport per need type. (2) ROLE_AUTHOR joins ROLE_ENGINEER as
+    the story's actor. In M0 a vision section's body stays a literal block, so the author
+    sees its Markdown unrendered; this is an accepted compromise that avoids a Markdown
+    parser dependency. (3) When the spec has an error finding, origo compile removes the
+    files an earlier run left in the output directory, so no site is built from an older
+    spec. (4) The model holds each link field's incoming title as a column of the link
+    table (REQ_LINK_TYPES), and needs_config() reads it from there. (5)
+    REQ_COMPILE_DETERMINISTIC is removed.
+  alternatives:
+    - A checked-in docs/ project in the repository with a hand-written conf.py and pages
+      (rejected 2026-12-09)
+    - origo compile writes the project and a separate origo docs command runs sphinx-build
+      (rejected 2026-12-09)
+    - One page per story with a toctree (rejected 2026-12-09)
+    - ROLE_AUTHOR as actor with vision bodies rendered as Markdown through MyST, a new
+      dependency (rejected 2026-12-09)
+    - ROLE_ENGINEER as the only actor, with the vision sections changed so that they no
+      longer promise the author the pages (rejected 2026-12-09)
+    - A refused compile keeps the old output and its message says it is stale (rejected
+      2026-12-09)
+    - The incoming titles as a map in sphinx_config whose keys a test checks against
+      LINK_FIELDS (rejected 2026-12-09)
+    - Keep REQ_COMPILE_DETERMINISTIC with the reason that a diff of needs.json shows only
+      real spec changes (rejected 2026-12-09)
+  rationale: Marcin chose the options in the gate dialog and stated no further reason. He
+    chose the recommended option for (2), (3) and the command and page layout of (1), and
+    against the recommendation for the generated project in (1), the model column in (4)
+    and the removal in (5). The reviewers found that needimport renders all imported needs
+    on the page that holds it, that a stale needs.json renders cleanly with no sign of its
+    age, and that the link table is defined once in the model (src/origo/CLAUDE.md).
+  affects: [STORY_BROWSE_SPEC, REQ_COMPILE_PROJECT, REQ_COMPILE_NEEDS_JSON,
+    REQ_SPHINX_CONFIG_FROM_MODEL, REQ_DOCS_BUILD_CLEAN, REQ_LINK_TYPES, VISION_INTERACTIVE,
+    ROLE_AUTHOR]
+- id: OQ_GAP_REPORT
+  type: open_question
+  title: What does the M1 gap report list, and does origo validate print it?
+  description: M0 checks consistency only. The completeness that VISION_TRUSTED_SPEC
+    promises waits for a gap report, which three findings point to - a story without want,
+    so_that, actor or significance (caught in review in M0), an outcome section that no
+    story cites (OQ_VISION_COVERAGE) and the open questions (OQ_OPEN_QUESTIONS_REPORT).
+    Open is whether the report is part of origo validate, as info lines that never fail
+    it, or its own command. Recommendation is its own command, origo gaps, so that
+    validate keeps its exit status and output contract (REQ_VALIDATE_CLI).
+  status: open
+  affects: [VISION_TRUSTED_SPEC, STORY_VALIDATE_CHANGE, STORY_DESCRIBE_APP,
+    OQ_VISION_COVERAGE, OQ_OPEN_QUESTIONS_REPORT]
+- id: OQ_APPROVAL_CHECK
+  type: open_question
+  title: Can a check tell an approval by a human from one set by an AI?
+  description: VISION_TRUSTED_SPEC measures that no object becomes approved without an
+    explicit human decision. In M0 this rests on process only - origo-approve is
+    user-only, review records sit in .superpowers/reviews/, and the approve commits are
+    Marcin's. Nothing in origo validate or the git hooks sees an agent that writes
+    status approved. Options are a commit-msg rule that accepts a change to approved only
+    in a docs(spec) approve commit, a record of each approval that a rule compares, or
+    process only. Recommendation is the commit-msg rule, since the hook already reads the
+    staged spec diff.
+  status: open
+  affects: [VISION_TRUSTED_SPEC, STORY_APPROVE_PROPOSALS]
+- id: OQ_SITE_BODY_RENDERING
+  type: open_question
+  title: Does the site render section bodies as Markdown, and how do literal blocks keep
+    whitespace?
+  description: In M0 every body part is a docutils literal block (OQ_BROWSE_SPEC_EDGE_CASES
+    (2)). Two limits are known and untested - a literal block turns a tab into spaces, and
+    it drops the indentation that every line of a text shares. Open is whether M1 renders
+    vision bodies as Markdown (MyST or a converter, a new dependency) and how tabs and
+    shared indentation survive in literal parts. Recommendation is to pin both limits in
+    tests first, then decide Markdown rendering with ROLE_AUTHOR's view of the site.
+  status: open
+  affects: [STORY_BROWSE_SPEC, REQ_DOCS_BUILD_CLEAN, REQ_COMPILE_NEEDS_JSON, ROLE_AUTHOR]
+- id: OQ_MCP_READ_TOOLS
+  type: open_question
+  title: When and how do agents read the spec through MCP tools?
+  description: VISION_REUSE_EXISTING_TOOLS says coding agents reach the spec through MCP,
+    while M0 gives them the query commands (STORY_QUERY_SPEC), which later MCP tools can
+    wrap. Open is which read-only tools come first (show, tree, context, list), whether
+    they call the commands or the library, and how they ship (OQ_AGENT_PACKAGING).
+    Recommendation is read-only tools that call the query library, with the same output
+    as the commands, added once a second agent besides Claude Code needs them.
+  status: open
+  affects: [STORY_QUERY_SPEC, VISION_REUSE_EXISTING_TOOLS, OQ_AGENT_PACKAGING]
+- id: OQ_INTERVIEW_SPIKE
+  type: open_question
+  title: Does the interview give a valid spec when a real author describes an app?
+  description: M0 planned an interview spike with a real non-technical author (the
+    origo-interview skill, a transcript, an example spec under examples/ and its findings).
+    Only the skill was written. The spike moved to M1, where it is the first item, because
+    STORY_DESCRIBE_APP and the interview's phases rest on it. Open are its findings - where
+    the model has gaps for a real app, which ID style the example uses (OQ_ID_STYLE), and
+    whether the example spec validates.
+  status: open
+  source: Marcin, 2026-12-10, M0 close-out, moved the spike to M1
+  affects: [STORY_DESCRIBE_APP, ROLE_AUTHOR, OQ_ID_STYLE]
+- id: OQ_QUERY_EDGE_GAPS
+  type: open_question
+  title: What do origo tree and origo show print in two cases their requirements leave open?
+  description: The M0 whole-spec review found two cases. REQ_QUERY_TREE defines level 0 of
+    a test as its story, but a test may verify requirements of two stories
+    (OQ_VALIDATE_CHANGE_EDGE_CASES (6)). REQ_QUERY_SHOW prints only fields that are set,
+    and does not say whether a section with an empty body prints an empty body or none.
+    Recommendation is both stories at level 0 in ID order, and no body line for an empty
+    body.
+  status: open
+  affects: [REQ_QUERY_TREE, REQ_QUERY_SHOW]
+- id: OQ_PLACEMENT_RULE_OWNER
+  type: open_question
+  title: Which requirement owns the rules for unlisted spec files?
+  description: The rules for an unlisted or typed file in spec/ (a top-level mapping, a
+    .yml file in stories/, a subdirectory warning, the home of a misplaced object) are
+    stated almost word for word in REQ_SPEC_LAYOUT, REQ_RULE_FILE_PLACEMENT,
+    REQ_LOAD_ERRORS_AS_FINDINGS, spec/CLAUDE.md and OQ_SPEC_FORMAT_EDGE_CASES, so a change
+    must edit three approved requirements together. Recommendation is that
+    REQ_RULE_FILE_PLACEMENT owns them and the others refer to it.
+  status: open
+  affects: [REQ_SPEC_LAYOUT, REQ_RULE_FILE_PLACEMENT, REQ_LOAD_ERRORS_AS_FINDINGS]
+- id: OQ_CLOSE_OUT_EDGE_CASES
+  type: open_question
+  title: How do code references, queries and the edit hook handle the points that the M0
+    close-out review found?
+  description: The three-persona review of the M0 close-out gate (2026-12-10) found that
+    implemented_by accepted a commit SHA by its form alone, that a missing implemented_by
+    path blocks the query commands for its object, and that the edit hook misses some
+    agent changes to spec/.
+  status: resolved
+  source: Marcin, 2026-12-10, M0 close-out gate review
+  resolution: (1) implemented_by holds paths only, path[::symbol], and never a commit; the
+    Refs lines of commit messages link commits to IDs. (2) A missing implemented_by path
+    stays an error, and like every error it blocks a query that would print its object
+    (REQ_QUERY_ERRORS) until it is fixed. (3) The hook's gaps are named in
+    REQ_VALIDATE_ON_EDIT as not covered - other tools such as MCP tools, a background
+    shell command's later changes and a change to a broken link only; closing them is
+    OQ_EDIT_HOOK_COVERAGE.
+  alternatives:
+    - (1) accept a SHA by its form and record the gap, or check it with git rev-parse
+      against the repository
+    - (2) let an implemented-by error not block, print the slice and send the finding to
+      stderr
+    - (3) fix the hook before the merge, with one fingerprint per session compared at every
+      tool call and links in the fingerprint
+  rationale: (1) Under OQ_MERGE_POLICY branch commits are squashed and the branch deleted,
+    so a SHA recorded on a branch points to nothing on main, a commit cannot cite its own
+    SHA, and a SHA checked only by form lets a reference to missing code pass. Refs lines
+    already give the commit-to-ID direction, so SHAs added a second, weaker path. (2)
+    Queries stay consistent with origo validate, and a missing path is fixed at once. (3)
+    The gaps are rare in practice, and naming them keeps the merge free of hook changes.
+  affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, REQ_LINK_TYPES, REQ_QUERY_ERRORS,
+    REQ_VALIDATE_ON_EDIT, STORY_SEE_CODE_AND_TESTS]
+- id: OQ_CODE_REF_CHECKS
+  type: open_question
+  title: How strictly does origo check where a code reference points?
+  description: REQ_RULE_IMPLEMENTED_BY_EXISTS checks that a path exists under the project
+    root. It does not check the symbol after the double colon, it accepts directories,
+    the root itself (.) included, and it accepts a file that git does not track, which
+    exists on one machine and is missing in a clone. The project root is the parent of the
+    spec directory, so code beside a nested spec cannot be named. Recommendation for M1 is
+    files only, tracked by git, with the symbol checked for Python files.
+  status: open
+  affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, VISION_TRACE_TO_CODE]
+- id: OQ_EDIT_HOOK_COVERAGE
+  type: open_question
+  title: Should the edit hook catch the agent changes it misses in M0?
+  description: REQ_VALIDATE_ON_EDIT names three gaps - a change by a tool other than the
+    four file tools and the shell, such as an MCP tool; a change that a shell command run in
+    the background makes after its tool call returns; and a change that adds or removes
+    only a broken link, which the fingerprint of regular files does not see.
+    Recommendation is one fingerprint per session, compared at every tool call, that
+    records links by their target.
+  status: open
+  affects: [REQ_VALIDATE_ON_EDIT]
+- id: OQ_COMPILE_FOREIGN_FILES
+  type: open_question
+  title: May origo compile overwrite or remove files in OUT_DIR that it did not write?
+  description: The M0 final branch review (2026-12-10) found that origo compile -o DIR
+    overwrites conf.py, index.rst and needs.json in DIR on a good compile and removes them
+    on a refused one, whether origo wrote them or not, so -o docs over a hand-made Sphinx
+    project destroys its files; an OUT_DIR that names an existing file gives a traceback.
+    The default build/docs is generated, so only an explicit -o is exposed. Marcin moved
+    the fix to M1 on 2026-12-10. Recommendation is that origo marks the files it writes,
+    overwrites or removes only marked files, and refuses with exit status 1 when an
+    unmarked file is in the way or OUT_DIR is not a directory.
+  status: open
+  affects: [REQ_COMPILE_PROJECT]
+- id: OQ_QUERY_ERRORS_GAPS
+  type: open_question
+  title: Should a query on a broken spec say more than unknown ID?
+  description: The M0 final branch review (2026-12-10) found three cases. A mistyped
+    SPEC_DIR, as in origo show REQ_A spce, prints only unknown ID and never the
+    missing-spec-dir finding. A YAML error in the story file that holds a requirement makes
+    origo show of that requirement print only unknown ID, because only a story has a home
+    file known without loading; REQ_QUERY_ERRORS forbids the elsewhere line there. A
+    left-out open question keeps no affects, so it cannot block the slice that would print
+    it. An agent that trusts origo show may conclude that the object is gone and write it
+    again. Recommendation is that missing-spec-dir blocks every query, that unknown ID is
+    followed by the elsewhere line when the spec has errors, and that a left-out question
+    keeps its affects.
+  status: open
+  affects: [REQ_QUERY_ERRORS]
+- id: OQ_LOADER_EDGE_GAPS
+  type: open_question
+  title: How should the loader and the rules report the cases the M0 final review found
+    loose?
+  description: "The M0 final branch review (2026-12-10) found cases that follow the spec
+    but mislead the author. (1) A listed story file written as one mapping instead of a
+    list gives file-shape, a missing story and a link-target on every reference to that
+    story, three kinds of error for one typo. (2) A story repeated in its own file gives
+    duplicate-id and a file-placement error that names the file it is already in. (3) A
+    vision block with another type's ID, such as a copied id: STORY_A, counts as a left-out
+    section under that ID, so the real story gets a duplicate-id at vision.md and the link
+    and placement checks of its requirements are skipped. (4) A date-shaped value that is
+    no date, such as 2026-02-30, and a NUL character give a yaml-syntax finding without a
+    line. (5) A user value that holds a line break breaks the one-line finding format. (6)
+    A story in a symlinked or unreadable foreign directory is skipped without a finding.
+    (7) The schema_version hint misfires when another key's text holds a 0. (8) origo
+    validate given a file says that the spec directory does not exist. (9) Validation time
+    grows faster than the spec, 16 s for 6,100 objects, which the edit hook pays after
+    every spec edit. Recommendation for (1) to (3) is to count a listed file's top-level
+    typed mapping as a left-out item, to give no placement error for a story in its own
+    file, and to count a left-out block only under a VISION ID; (4) to (9) are code fixes
+    within the current text."
+  status: open
+  affects: [REQ_LOAD_ERRORS_AS_FINDINGS, REQ_RULE_FILE_PLACEMENT, REQ_FINDING_FORMAT,
+    REQ_VISION_SECTIONS, REQ_SPEC_LAYOUT, REQ_VALIDATE_CLI]

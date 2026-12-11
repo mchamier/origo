@@ -1,0 +1,20 @@
+- id: ROLE_AUTHOR
+  type: role
+  title: Non-technical or semi-technical author
+  description: Describes what they want, approves proposals and never touches YAML.
+  status: proposed_by_ai
+  source: origo_goal.md §3; Marcin, 2026-11-09, goals-layer brainstorm
+- id: ROLE_ENGINEER
+  type: role
+  title: Engineer or integrator
+  description: Reviews the spec, breaks it down into lower layers, runs implementation and
+    guards quality.
+  status: proposed_by_ai
+  source: origo_goal.md §3
+- id: ROLE_CODING_AGENT
+  type: role
+  title: Coding agent
+  description: A coding agent such as Claude Code or Spec Kit. It consumes tasks per story
+    and reports results with links to requirements.
+  status: proposed_by_ai
+  source: origo_goal.md §3; Marcin, 2026-11-10, vision-document brainstorm

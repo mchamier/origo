@@ -1,0 +1,23 @@
+- id: STORY_IMPLEMENT_STORY
+  type: story
+  title: Implement one story through a coding agent
+  description: An MCP bridge passes the coding agent the story with its context, and
+    receives the result with links to the requirements. The context starts from what origo
+    context prints for the story (STORY_QUERY_SPEC). Formerly STORY_IMPLEMENT_FEATURE.
+  actor: [ROLE_ENGINEER, ROLE_CODING_AGENT]
+  want: to hand an approved story to a coding agent and take back linked results
+  so_that: the specification becomes software without origo generating code itself
+  vision: [VISION_SPEC_TO_CODE, VISION_AGENTS_ASSIST, VISION_REUSE_EXISTING_TOOLS]
+  significance: should
+  status: approved
+  source: "origo_goal.md §9, §4 G5, §10; Marcin, 2026-11-10, vision-document brainstorm;
+    want and so_that: AI proposal; the origo context sentence in the description: AI
+    proposal; failure_cases: AI proposal"
+  acceptance:
+    - given: an approved story with its requirements
+      when: implement_story hands it to the coding agent
+      then: the result returns with implemented_by links, and the tests get verifies links
+  failure_cases:
+    - the coding agent fails or returns code without implemented_by or verifies links
+    - a requirement of the story is not approved, so implement_story refuses the story and
+      names the requirement; in M0 the origo-implement skill stops and offers /origo-approve

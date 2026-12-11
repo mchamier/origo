@@ -20,25 +20,31 @@ Make every spec change follow origo's conventions, so that the validator and the
 
 ## Inspect
 
-- `spec/CLAUDE.md` (placement, IDs, attributes, link table)
-- The existing objects around the change, and `spec/questions.yaml`
+- `spec/CLAUDE.md` (placement, IDs, vision grammar, attributes, link table)
+- The existing sections of `spec/vision.md`, the objects around the change, and `spec/questions.yaml`
 
 ## Workflow
 
-1. Find the home file from the placement table. A new feature means a new `features/<feature id>.yaml`.
+1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`.
 2. Pick the ID: the type's prefix plus a semantic name. Check it is unique with `grep -rn "id: <ID>" spec`.
 3. Fill in the fields:
    - title
    - description; for a req, one testable statement
-   - links per the link table
-   - acceptance: at least one Given/When/Then for features, stories and reqs
+   - links per the link table; write `vision` as a flow list, `[A, B]`
+   - acceptance: at least one Given/When/Then for stories and reqs
    - failure cases wherever errors are possible
+   - section: `kind` per `spec/CLAUDE.md`; an `outcome` states the outcome, who it serves, its boundaries and measurable success measures
+   - story: actor, want, so_that and significance; a story cites only `outcome` sections, and when none fits, propose the section first, as `proposed_by_ai`
+   - requirements sit under stories, through `parent`
+   - leave a field out rather than invent it
+   - a renamed object's description ends with "Formerly <old ID>.", and the commit lists the old ID in `Refs:`
 4. Provenance:
    - Set `source` only when the content comes from a quote, from `origo_goal.md §N`, or from `Marcin, <date>, <context>`.
    - Set `proposed_by_ai` on every object you write except `open_question`, whose status is `open` or `resolved`.
-   - A change of meaning to an approved object resets it to `proposed_by_ai`. A typo fix keeps the status and is reported.
-5. Validate. Until the PostToolUse validation hook exists, that means the commands in `spec/CLAUDE.md`; after that the hook runs on its own.
-6. If the change adds a requirement or touches an approved object, dispatch `spec-reviewer` and fix its blockers.
+   - When you add fields to an object whose `source` is the author's, name them in `source`, e.g. `"<quote>; want and so_that: AI proposal"`. Never present an AI-written `so_that` as the author's words; a missing one stays a gap.
+   - A change of meaning to an approved object or section resets it to `proposed_by_ai`. A typo fix keeps the status and is reported.
+5. Validate. The validation hook runs `origo validate` after every change under `spec/`, by a file tool or a shell command, and sends the findings back when one is an error; `uv run origo validate spec` checks by hand.
+6. If the change adds or changes a requirement, a story or a vision section, or touches an approved object, dispatch `spec-reviewer` and fix its blockers.
 7. Show a change table (ID, change, status, source) and point to `/origo-approve`.
 
 ## Do not
@@ -47,4 +53,4 @@ Make every spec change follow origo's conventions, so that the validator and the
 - Edit `implemented_by`; that belongs to `origo-implement`.
 - Set `approved`.
 
-Spec links: FEAT_SPEC_MODEL, REQ_PROVENANCE
+Spec links: REQ_SPEC_LAYOUT, REQ_PROVENANCE

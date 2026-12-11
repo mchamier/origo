@@ -18,7 +18,7 @@ Keep every open question and every decision as an `open_question` object, so not
 
 ## Inspect
 
-- `spec/questions.yaml` and the `open_question` objects in `spec/features/`
+- `spec/questions.yaml` and the `open_question` objects in `spec/stories/`
 - The objects the question would affect
 
 ## Workflow
@@ -26,12 +26,13 @@ Keep every open question and every decision as an `open_question` object, so not
 1. Search the existing questions first.
 2. For an unknown or undecided question, add a `status: open` question. Its title is the question. The description holds the context plus your recommendation, if any. `affects` lists the objects it blocks.
 3. When Marcin decides, set `resolved` with `resolution`, `alternatives`, `rationale`, `affects` and `source: "Marcin, <YYYY-MM-DD>, <context>"`. Only Marcin's explicit decision resolves a question.
-4. When a decision changes, move the old resolution into `alternatives` as "(superseded <date>)". Then apply the consequences through `origo-spec`.
-5. Commit with `Refs:` set to the question ID and the affected IDs.
+4. When a decision changes, move the old resolution into `alternatives` as "<old resolution>, because <old rationale> (decided <who>, <date>, <context>; superseded <date>)". Then apply the consequences through `origo-spec`.
+5. Commit per `origo-commit`, with `Refs:` set to the question ID and the affected IDs.
 
 ## Do not
 
 - Resolve a question from your own recommendation.
 - Delete a resolved question; supersede it.
+- Rename a resolved question. It keeps its ID.
 
 Spec links: REQ_QUESTION_LIFECYCLE, STORY_UNKNOWN_BECOMES_QUESTION

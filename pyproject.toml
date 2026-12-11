@@ -1,7 +1,7 @@
 [project]
 name = "origo"
 version = "0.0.1"
-description = "AI spec framework: conversation to a typed, linked, validated YAML spec"
+description = "AI spec framework: conversation to a Markdown vision plus typed, linked, validated YAML stories and requirements"
 readme = "README.md"
 authors = [
     { name = "Marcin Chamier", email = "chamier.marcin@gmail.com" }
@@ -30,8 +30,12 @@ docs = [
     "sphinx-needs>=9.2.0",
 ]
 
+[tool.uv]
+default-groups = ["dev", "docs"]
+
 [tool.ruff]
 line-length = 100
+extend-exclude = ["docs/plans"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

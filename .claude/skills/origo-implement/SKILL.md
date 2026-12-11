@@ -22,6 +22,7 @@ Turn one approved requirement into tested code that is linked back to the spec.
 ## Inspect
 
 - The requirement, its parents and its open questions (`origo-trace`)
+- The story it sits under and `spec/vision.md`. A coding agent works from one story, that is the vision plus the story file; this skill still implements one requirement of that story at a time.
 - `src/origo/CLAUDE.md` and `tests/CLAUDE.md`
 
 ## Workflow
@@ -31,8 +32,8 @@ Turn one approved requirement into tested code that is linked back to the spec.
 3. Write the minimal code per `src/origo/CLAUDE.md`.
 4. Add the code path to the requirement's `implemented_by`, in the same commit.
 5. Run `make check` (superpowers:verification-before-completion) and paste the output.
-6. Commit with a Conventional message, `Refs:` and the co-author trailer.
-7. Once the `trace-auditor` agent exists, dispatch it with two or more requirements, or at a milestone close.
+6. Commit per `origo-commit`, with `Refs:`.
+7. Dispatch the `trace-auditor` agent with two or more requirements, or at a milestone close.
 
 ## Do not
 
@@ -41,4 +42,4 @@ Turn one approved requirement into tested code that is linked back to the spec.
 - Set `approved`; only Marcin does, via `/origo-approve`.
 - Change a requirement's meaning; that goes through `origo-spec`.
 
-Spec links: FEAT_IMPLEMENT, REQ_RULE_IMPLEMENTED_BY_EXISTS
+Spec links: REQ_RULE_IMPLEMENTED_BY_EXISTS

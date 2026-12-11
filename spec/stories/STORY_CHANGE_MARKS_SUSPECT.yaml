@@ -1,0 +1,18 @@
+- id: STORY_CHANGE_MARKS_SUSPECT
+  type: story
+  title: A change marks the dependent objects suspect
+  description: "A change to a parent marks its children suspect. How far suspect propagates,
+    which edits trigger it, and whether a changed vision section marks the stories that cite
+    it are open (OQ_SUSPECT_SEMANTICS); failure cases wait for that decision."
+  actor: [ROLE_ENGINEER]
+  want: a change to a story to mark its dependent requirements as suspect
+  so_that: spec and code do not drift apart unnoticed
+  vision: [VISION_TRACE_TO_CODE]
+  significance: must
+  status: proposed_by_ai
+  source: "origo_goal.md §9, §4 G6, §10; Marcin, 2026-11-10, vision-document brainstorm;
+    want, so_that and significance: AI proposal"
+  acceptance:
+    - given: a story whose requirements are approved
+      when: the engineer changes the meaning of the story
+      then: those requirements become suspect and return to review

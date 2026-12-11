@@ -1,0 +1,25 @@
+"""Rules: checks on the relations between objects, each tied to the requirement it enforces."""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+from origo.findings import Finding
+from origo.rules.links import check_implemented_by, check_link_targets, check_parent_acyclic
+from origo.rules.structure import check_file_placement, check_unique_ids
+from origo.store import Spec
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    req: str
+    check: Callable[[Spec], Iterable[Finding]]
+
+
+RULES: tuple[Rule, ...] = (
+    Rule("duplicate-id", "REQ_RULE_UNIQUE_IDS", check_unique_ids),
+    Rule("file-placement", "REQ_RULE_FILE_PLACEMENT", check_file_placement),
+    Rule("link-target", "REQ_RULE_LINK_TARGETS", check_link_targets),
+    Rule("parent-cycle", "REQ_RULE_PARENT_ACYCLIC", check_parent_acyclic),
+    Rule("implemented-by", "REQ_RULE_IMPLEMENTED_BY_EXISTS", check_implemented_by),
+)

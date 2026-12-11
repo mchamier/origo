@@ -1,0 +1,15 @@
+- id: STORY_UNKNOWN_BECOMES_QUESTION
+  type: story
+  title: An unknown answer becomes an open question
+  actor: [ROLE_AUTHOR]
+  want: to say that I do not know an answer
+  so_that: the interview moves on instead of blocking, and the question stays on record
+  vision: [VISION_NON_ENGINEERS_SPECIFY]
+  significance: must
+  status: proposed_by_ai
+  source: "origo_goal.md §6, §10; want, so_that and significance: AI proposal"
+  acceptance:
+    - given: an interview question the author cannot answer
+      when: the author says they do not know
+      then: an open_question object is recorded, the interview moves on, and the question is
+        listed in the validation report
