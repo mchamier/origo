@@ -13,7 +13,7 @@ origo is an AI spec framework: a non-technical author describes an app in conver
 
 ## Commands
 
-origo is a uv project. `SPEC_DIR` defaults to `spec/`.
+origo is a uv project. `SPEC_DIR` defaults to `spec/`. Every command that takes it also reads `docs/design/` under its parent: `architecture.yaml` (components) and `<ARCH id>.yaml` (design units).
 
 - `uv run origo validate [--format text|json] [SPEC_DIR]`: check a spec directory and report its findings.
 - `uv run origo show ID [SPEC_DIR]`, `uv run origo tree ID [SPEC_DIR]`: print one object, or the tree around it.

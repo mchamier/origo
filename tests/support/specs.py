@@ -67,3 +67,21 @@ def story(sid: str, **changes: Any) -> str:
 def req(sid: str, parent: str, **changes: Any) -> str:
     base = {"id": sid, "type": "req", "title": "T", "parent": parent, "status": "approved"}
     return _item(base | changes)
+
+
+def arch(aid: str, satisfies: str, **changes: Any) -> str:
+    base = {"id": aid, "type": "arch", "title": "T", "satisfies": satisfies, "status": "approved"}
+    return _item(base | changes)
+
+
+def design(did: str, part_of: str, **changes: Any) -> str:
+    base = {"id": did, "type": "design", "title": "T", "part_of": part_of, "status": "approved"}
+    return _item(base | changes)
+
+
+ARCH_FILE = "../docs/design/architecture.yaml"
+DESIGNED = {
+    **MINIMAL,
+    ARCH_FILE: arch("ARCH_A", "[REQ_A]"),
+    "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A"),
+}

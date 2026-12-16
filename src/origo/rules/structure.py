@@ -6,7 +6,7 @@ from pathlib import Path
 
 from origo.findings import RULE_SEVERITY, Finding, Location
 from origo.model import ObjectType
-from origo.store import LeftOut, LoadedObject, Spec
+from origo.store import LeftOut, LoadedObject, Spec, is_design_file_name, is_present
 
 # --- unique IDs -----------------------------------------------------------------------------
 
@@ -47,6 +47,11 @@ _FIXED_HOME = {
 _STORY_FILE_TYPES = {ObjectType.STORY, ObjectType.REQ, ObjectType.TEST, ObjectType.OPEN_QUESTION}
 
 
+def _a(noun: str) -> str:
+    """The noun with its indefinite article."""
+    return f"{'an' if noun[0] in 'aeiou' else 'a'} {noun}"
+
+
 @dataclass(frozen=True)
 class _Item:
     id: str
@@ -54,22 +59,28 @@ class _Item:
     location: Location
     parent: str | None
     verifies: tuple[str, ...]
+    part_of: str | None = None
 
     @property
     def link(self) -> str | None:
-        """The first link that leads to a story: a req's parent, a test's first target."""
+        """The first link that leads to a home: a req's parent, a test's first target, a
+        design's component."""
         if self.type is ObjectType.REQ:
             return self.parent
+        if self.type is ObjectType.DESIGN:
+            return self.part_of
         return self.verifies[0] if self.type is ObjectType.TEST and self.verifies else None
 
 
 def _item_of(entry: LoadedObject | LeftOut) -> _Item:
     if isinstance(entry, LeftOut):
-        return _Item(entry.id, entry.type, entry.location, entry.parent, entry.verifies)
+        loc = entry.location
+        return _Item(entry.id, entry.type, loc, entry.parent, entry.verifies, entry.part_of)
     obj = entry.obj
     parent = getattr(obj, "parent", None)
     verifies = tuple(getattr(obj, "verifies", None) or ())
-    return _Item(obj.id, ObjectType(obj.type), entry.location, parent, verifies)
+    part_of = getattr(obj, "part_of", None)
+    return _Item(obj.id, ObjectType(obj.type), entry.location, parent, verifies, part_of)
 
 
 class _Placement:
@@ -93,6 +104,22 @@ class _Placement:
     def rel(self, path: Path) -> str:
         return _relative(path, self.spec.spec_dir)
 
+    def named(self, home: str) -> str:
+        """A spec home as the project root names it, such as spec/roles.yaml."""
+        return f"{self.spec.spec_dir.name}/{home}"
+
+    def design_home(self, name: str) -> str:
+        """A home in the design directory as the project root names it; "" is the directory."""
+        home = _relative(self.spec.design_dir, self.spec.root)
+        return f"{home}/{name}"
+
+    def in_design_file(self, path: Path) -> bool:
+        """architecture.yaml or a design file, the listed files of the design directory."""
+        directory = self.spec.design_dir
+        if path == directory / "architecture.yaml":
+            return True
+        return path.parent == directory and is_design_file_name(path.name)
+
     def in_story_file(self, path: Path) -> bool:
         rel = self.rel(path)
         return rel.startswith("stories/") and rel.count("/") == 1 and rel.endswith(".yaml")
@@ -113,19 +140,34 @@ class _Placement:
             oid = item.parent
         return None
 
+    def component(self, oid: str | None) -> str | None:
+        """The ID when it names a component, loaded or left out."""
+        entry = self.spec.first(oid) if oid else None
+        return oid if entry is not None and _item_of(entry).type is ObjectType.ARCH else None
+
     def home(self, kind: ObjectType | None, oid: str | None, link: str | None) -> str | None:
+        """The home of an object, named from the project root."""
         if kind is None:
             return None
         if kind in _FIXED_HOME:
-            return _FIXED_HOME[kind]
+            return self.named(_FIXED_HOME[kind])
+        if kind is ObjectType.ARCH:
+            return self.design_home("architecture.yaml")
+        if kind is ObjectType.DESIGN:
+            arch_id = self.component(link)
+            return self.design_home(f"{arch_id}.yaml" if arch_id else "")
         sid = oid if kind is ObjectType.STORY else self.story_of(link)
-        return f"stories/{sid}.yaml" if sid else "stories/"
+        return self.story_home(sid)
+
+    def story_home(self, sid: str | None) -> str:
+        return self.named(f"stories/{sid}.yaml" if sid else "stories/")
 
     def run(self) -> list[Finding]:
         self.misplaced_files()
         for item in self.items:
             self.check_home(item)
         self.story_files()
+        self.design_files()
         for item in self.items:
             if self.in_story_file(item.location.path):
                 self.check_chain(item)
@@ -146,14 +188,24 @@ class _Placement:
 
     # an object in a file of the wrong kind
 
+    def fits(self, item: _Item) -> bool:
+        path = item.location.path
+        if item.type in _STORY_FILE_TYPES and self.in_story_file(path):
+            return True
+        if item.type in _FIXED_HOME:
+            return _FIXED_HOME[item.type] == self.rel(path)
+        if item.type is ObjectType.ARCH:
+            return path == self.spec.design_dir / "architecture.yaml"
+        if item.type is ObjectType.DESIGN and self.in_design_file(path):
+            arch_id = self.component(item.part_of)
+            return arch_id is None or path == self.spec.design_dir / f"{arch_id}.yaml"
+        return False
+
     def check_home(self, item: _Item) -> None:
-        rel = self.rel(item.location.path)
-        if item.type in _STORY_FILE_TYPES and self.in_story_file(item.location.path):
-            return
-        if _FIXED_HOME.get(item.type) == rel:
+        if self.fits(item):
             return
         home = self.home(item.type, item.id, item.link)
-        self.error(f"a {item.type.value} belongs in {home}", item.location, item.id)
+        self.error(f"{_a(item.type.value)} belongs in {home}", item.location, item.id)
         if item.type is ObjectType.STORY:
             self.bad.add(item.id)
 
@@ -166,7 +218,7 @@ class _Placement:
         except OSError:  # the loader already reported the directory
             return
         for path in paths:
-            if not path.name.startswith(".") and (path.is_file() or path.is_symlink()):
+            if not path.name.startswith(".") and is_present(path):
                 self.check_story_file(path)
 
     def check_story_file(self, path: Path) -> None:
@@ -179,8 +231,26 @@ class _Placement:
         for story in stories:
             if story is chosen and story.id == path.stem:
                 continue
-            self.error(f"a story belongs in stories/{story.id}.yaml", story.location, story.id)
+            self.error(f"a story belongs in {self.story_home(story.id)}", story.location, story.id)
             self.bad.add(story.id)
+
+    # a design file holds a design unit
+
+    def design_files(self) -> None:
+        directory = self.spec.design_dir
+        try:
+            paths = sorted(directory.iterdir()) if directory.is_dir() else []
+        except OSError:  # the loader already reported the directory
+            return
+        for path in paths:
+            if is_design_file_name(path.name) and is_present(path):
+                self.check_design_file(path)
+
+    def check_design_file(self, path: Path) -> None:
+        designs = [i for i in self.items if i.location.path == path and i.type is ObjectType.DESIGN]
+        if designs or path in self.spec.unread_files or path in self.spec.shapeless_files:
+            return
+        self.error("the design file holds no design unit", Location(path))
 
     # a req or test in the file of its story
 
@@ -207,7 +277,8 @@ class _Placement:
     def require_file(self, item: _Item, sid: str) -> None:
         entry = self.spec.first(sid)
         if entry is not None and _item_of(entry).location.path != item.location.path:
-            self.error(f"a {item.type.value} belongs in stories/{sid}.yaml", item.location, item.id)
+            home = self.story_home(sid)
+            self.error(f"{_a(item.type.value)} belongs in {home}", item.location, item.id)
 
 
 def check_file_placement(spec: Spec) -> Iterator[Finding]:

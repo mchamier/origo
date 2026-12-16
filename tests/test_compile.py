@@ -4,7 +4,7 @@ import runpy
 from pathlib import Path
 
 import pytest
-from support.specs import MINIMAL, req
+from support.specs import MINIMAL, arch, req
 
 from origo.cli import main
 from origo.docs_project import PROJECT_FILES, index_rst
@@ -29,7 +29,7 @@ def test_compile_writes_the_project(make_spec, monkeypatch, capsys):
     index = (out / "index.rst").read_text(encoding="utf-8")
     lines = index.splitlines()
     assert index == index_rst()
-    assert lines.count(".. needimport:: needs.json") == 7
+    assert lines.count(".. needimport:: needs.json") == len(ObjectType)
     assert sum(line.startswith("   :filter:") for line in lines) == len(ObjectType)
     assert not any(line.startswith(".. role::") for line in lines)
 
@@ -64,6 +64,18 @@ def test_compile_refuses_a_spec_with_an_error(make_spec, tmp_path, capsys, prior
         assert sorted(p.name for p in out.iterdir()) == ["keep.txt"]
     else:
         assert not out.exists()
+
+
+@pytest.mark.verifies("REQ_COMPILE_DESIGN_NEEDS", "REQ_COMPILE_PROJECT")
+def test_compile_refuses_a_component_with_a_missing_requirement(make_spec, tmp_path, capsys):
+    files = {**MINIMAL, "../docs/design/architecture.yaml": arch("ARCH_A", "[REQ_Z]")}
+    spec_dir = make_spec(files)
+    out = tmp_path / "out"
+    assert main(["compile", str(spec_dir), "-o", str(out)]) == 1
+    stdout = capsys.readouterr().out
+    assert "docs/design/architecture.yaml:" in stdout
+    assert "error [link-target]" in stdout
+    assert not out.exists()
 
 
 @pytest.mark.verifies("REQ_COMPILE_PROJECT")

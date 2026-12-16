@@ -71,10 +71,11 @@
   type: req
   title: Every agent change to a spec file is validated without being asked
   description: After an agent changes, adds, moves or deletes a file under the project's
-    spec/ directory, with a file tool or a shell command, origo validate runs over that spec
-    directory without being asked, whatever the agent's current directory is. A file tool
-    names the file it changed; after a shell command, the run happens when a comparison of
-    the spec directory before and after the command shows a change. When the run reports at
+    spec/ directory or its design directory docs/design/ (REQ_DESIGN_DIRECTORY), with a file
+    tool or a shell command, origo validate runs over the project's spec directory without
+    being asked, whatever the agent's current directory is. A file tool names the file it
+    changed; after a shell command, the run happens when a comparison of the two
+    directories before and after the command shows a change. When the run reports at
     least one error finding, the agent receives its text output (REQ_VALIDATE_CLI), every
     finding of the whole spec and the summary line, before its next step. A run with no
     error finding gives the agent nothing. origo validate did not complete when it is not
@@ -85,7 +86,7 @@
     are not covered; origo validate run on demand checks them. In M0 the trigger is a set of
     Claude Code hooks. The PostToolUse hook of the four file tools (Write, Edit, MultiEdit
     and NotebookEdit) checks the path the tool names. Before a shell command, PreToolUse
-    records a fingerprint of the regular files under the spec directory, and the command's
+    records a fingerprint of the regular files under the two directories, and the command's
     PostToolUse, or PostToolUseFailure when it fails, compares it. Like a human's changes,
     these are not covered, and origo validate run on demand checks them - a change by any
     other tool, such as an MCP tool; a change that a shell command run in the background
@@ -95,7 +96,8 @@
   status: approved
   source: "Marcin, 2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for running origo
     validate after every agent change of a spec file, shell commands and deletions
-    included; the rest: AI proposal"
+    included; Marcin, 2026-12-11, record-design plan amendment, for changes under
+    docs/design/; the rest: AI proposal"
   acceptance:
     - given: an agent edits spec/stories/STORY_A.yaml and leaves a req whose parent names a
         missing story
@@ -106,9 +108,14 @@
       when: an agent runs a shell command that deletes spec/stories/STORY_B.yaml
       then: origo validate runs, and the agent receives the link-target finding before its
         next step
+    - given: an agent edits docs/design/ARCH_A.yaml and leaves a design unit whose part_of
+        names a missing component
+      when: the edit is saved
+      then: origo validate runs, and the agent receives the link-target finding before its
+        next step
   failure_cases:
-    - a file tool change to a file outside the spec directory runs no validation, and
-      neither does a shell command that leaves the spec directory unchanged
+    - a file tool change to a file outside the spec directory and the design directory
+      runs no validation, and neither does a shell command that leaves both unchanged
     - a change that leaves only warnings gives the agent nothing
     - an origo validate that crashes with exit status 1 and prints no summary line gives the
       agent a message that validation did not complete, not an empty list of findings
@@ -190,7 +197,8 @@
   type: req
   title: Load errors become findings and checking continues
   description: >-
-    A missing directory or project file, a file that is not valid UTF-8 or cannot be opened,
+    A missing spec directory or project file, a file that is not valid UTF-8 or cannot be
+    opened,
     a YAML syntax error, a duplicate key, a wrong shape, a schema error and a malformed
     block in vision.md all become findings, and the other objects and files are still
     checked. An object or section that loads is part of the spec that origo's rules and
@@ -209,18 +217,19 @@
 
     An item, which is an entry of a YAML file's top-level list or the top-level mapping of a
     typed unlisted file, or a block that is left out still counts as existing under its ID,
-    in its file, for REQ_RULE_UNIQUE_IDS, REQ_RULE_FILE_PLACEMENT, REQ_RULE_LINK_TARGETS and
-    REQ_RULE_PARENT_ACYCLIC, whatever finding left it out, when its YAML parsed as a mapping
-    and its id matches the ID pattern of REQ_ID_FORMAT. That includes an object or section
-    with a schema finding, and the items of a typed unlisted file with its file-placement
-    error (REQ_SPEC_LAYOUT). A parent chain through a left-out req follows its parent when
-    that parsed as an ID, and a chain that meets a left-out req whose parent is not a valid
-    ID stops there and gives no finding. A link to it is not checked against its type or
-    kind. For file placement it counts under the type it declares when that type is one of
-    the seven, and otherwise, when its type is missing or is another value, under the type
-    its ID prefix names, so one typo gives one finding. A block with a vision-block finding
-    is not read as YAML, and a file with an encoding or yaml-syntax finding has no items, so
-    both count for nothing.
+    in its file, for REQ_RULE_UNIQUE_IDS, REQ_RULE_FILE_PLACEMENT,
+    REQ_RULE_DESIGN_PLACEMENT, REQ_RULE_LINK_TARGETS and REQ_RULE_PARENT_ACYCLIC, whatever
+    finding left it out, when its YAML parsed as a mapping and its id matches the ID pattern
+    of REQ_ID_FORMAT. That includes an object or section with a schema finding, and the
+    items of a typed unlisted file with its file-placement error (REQ_SPEC_LAYOUT). A parent
+    chain through a left-out req follows its parent when that parsed as an ID, and a chain
+    that meets a left-out req whose parent is not a valid ID stops there and gives no
+    finding. A link to it is not checked against its type or kind. For file placement it
+    counts under the type it declares when that type is one of the model's types, and
+    otherwise, when its type is missing or is another value, under the type its ID prefix
+    names, so one typo gives one finding. A block with a vision-block finding is not read as
+    YAML, and a file with an encoding or yaml-syntax finding has no items, so both count for
+    nothing.
   parent: STORY_VALIDATE_CHANGE
   status: approved
   source: "Marcin, 2026-11-13, persona review re-check, for left-out objects and sections
@@ -270,11 +279,12 @@
   type: req
   title: An ID used twice is an error
   description: Two objects or sections with the same ID are an error. IDs are unique across
-    YAML objects and vision sections. Occurrences count in load order (REQ_SPEC_LAYOUT),
-    with unlisted files after the listed ones, sorted by path by code point. Each occurrence
-    after the first gives one duplicate-id error at its own line, and the message names the
-    path and line of the first. Links and parent chains resolve to the first occurrence. For
-    objects and sections left out for a finding, see REQ_LOAD_ERRORS_AS_FINDINGS.
+    YAML objects and vision sections. Occurrences count in load order (REQ_SPEC_LAYOUT,
+    REQ_DESIGN_LOAD_ORDER), in which the listed files of the spec and design directories
+    come before the unlisted ones. Each occurrence after the first gives one duplicate-id
+    error at its own line, and the message names the path and line of the first. Links
+    and parent chains resolve to the first occurrence. For objects and sections left out
+    for a finding, see REQ_LOAD_ERRORS_AS_FINDINGS.
   parent: STORY_VALIDATE_CHANGE
   status: approved
   acceptance:
@@ -287,7 +297,7 @@
     - three objects with one ID give two duplicate-id errors, each naming the first
     - a copy of STORY_X in spec/drafts/STORY_X.yaml gives the duplicate-id error in that
       file, next to its file-placement error, and stories/STORY_X.yaml gives none
-  implemented_by: [src/origo/rules/structure.py]
+  implemented_by: [src/origo/store.py, src/origo/rules/structure.py]
 - id: REQ_RULE_FILE_PLACEMENT
   type: req
   title: The placement table is enforced
@@ -295,22 +305,29 @@
     Each object sits in the file that the placement table assigns to its type, vision
     sections only in vision.md. A story file holds exactly one story whose ID equals the
     file name, plus the reqs whose parent chain reaches that story, the tests with at least
-    one verifies target in the same file, and open questions.
+    one verifies target in the same file, and open questions. This requirement writes the
+    homes in the spec directory relative to it, and a file-placement error names every
+    home by its path from the project root, as finding paths are named (REQ_VALIDATE_CLI):
+    for the spec directory spec, the home roles.yaml appears as spec/roles.yaml and
+    stories/STORY_A.yaml as spec/stories/STORY_A.yaml.
 
     An unlisted YAML file at any depth under spec/ whose top level is a mapping with a type
     key, or in which any list item is such a mapping, gives one file-placement error for the
     file, and its items give none of their own. The error names the home, per the placement
-    table, of the file's first item that counts under one of the seven types as
+    table, of the file's first item that counts under one of the model's types as
     REQ_LOAD_ERRORS_AS_FINDINGS counts it, by its declared type or else its ID prefix. That
-    is roles.yaml, screens.yaml, questions.yaml, stories/<id>.yaml for a story, for a req
+    is, in the spec directory, roles.yaml, screens.yaml, questions.yaml, stories/<id>.yaml
+    for a story, for a req
     the story file its parent chain reaches, and for a test the story file the chain of its
-    first verifies target reaches, when that is known, or else stories/. When no item has
-    one of the seven types, the error names no home. A .yml file directly in stories/ is a
+    first verifies target reaches, when that is known, or else stories/, and for a component
+    or a design unit its home in docs/design/ (REQ_RULE_DESIGN_PLACEMENT). When no item has
+    one of the model's types, the error names no home. A .yml file directly in stories/ is a
     file-placement error too (REQ_SPEC_LAYOUT).
 
     In a story file, the story whose ID equals the file name, or else the first story, is
     the file's story. Every other story gives one file-placement error at its own line
-    that names stories/<its ID>.yaml, and so does the file's story when its ID is not the
+    that names stories/<its ID>.yaml in the spec directory, and so does the file's story
+    when its ID is not the
     file name. A story file that holds no story gives one file-placement error for the
     file. A story file that does not parse has no items and gives no file-placement
     finding for a missing story. A req or test whose chain reaches a story with a
@@ -324,19 +341,20 @@
   source: "Marcin, 2026-11-13, persona review gate and its re-check, for unlisted, .yml and
     dot-named files, subdirectories and left-out objects; Marcin, 2026-12-09,
     STORY_VALIDATE_CHANGE persona review gate, for top-level mappings and tests with
-    several verifies targets; the rest: AI proposal"
+    several verifies targets; Marcin, 2026-12-11, record-design review gate, for homes
+    named from the project root (OQ_RECORD_DESIGN_EDGE_CASES); the rest: AI proposal"
   acceptance:
     - given: a role object placed in a story file
       when: origo validate runs
-      then: a file-placement error says the role belongs in roles.yaml
+      then: a file-placement error says the role belongs in spec/roles.yaml
   failure_cases:
     - a YAML object with type vision gives a file-placement error saying it belongs in
-      vision.md
+      spec/vision.md
     - stories/STORY_X.yaml holding STORY_A and two reqs under it gives exactly one
-      file-placement error, at STORY_A's line, naming stories/STORY_A.yaml
+      file-placement error, at STORY_A's line, naming spec/stories/STORY_A.yaml
     - a story in questions.yaml gives a file-placement error
     - stories/STORY_A.yaml holding STORY_A and then STORY_B gives one file-placement error,
-      at STORY_B's line, naming stories/STORY_B.yaml
+      at STORY_B's line, naming spec/stories/STORY_B.yaml
     - a story file that holds no story gives a file-placement error
     - stories/notes.yaml gives a file-placement error
     - a req whose parent chain reaches a story defined in another file gives a
@@ -347,21 +365,21 @@
     - a test in stories/STORY_A.yaml that verifies REQ_A from that file and REQ_B from
       stories/STORY_B.yaml gives no file-placement error
     - spec/STORY_B.yaml that holds the story STORY_B gives a file-placement error that
-      names stories/STORY_B.yaml
+      names spec/stories/STORY_B.yaml
     - stories/STORY_B.yml that holds the story STORY_B gives a file-placement error
     - a file whose name starts with a dot, such as stories/.STORY_B.yaml, is ignored and
       gives no file-placement error
     - spec/drafts/STORY_X.yaml that holds the story STORY_X gives one file-placement error
-      that names stories/STORY_X.yaml, and spec/drafts/ gives no warning
+      that names spec/stories/STORY_X.yaml, and spec/drafts/ gives no warning
     - spec/drafts/STORY_X.yaml whose top level is the story STORY_X as a single mapping
-      gives one file-placement error that names stories/STORY_X.yaml
+      gives one file-placement error that names spec/stories/STORY_X.yaml
     - spec/extra.yaml that holds a role and then a story gives one file-placement error,
-      which names roles.yaml, where its first typed item belongs
+      which names spec/roles.yaml, where its first typed item belongs
     - an unlisted file whose only typed item has type banana and no valid id gives one
       file-placement error that names no home
     - spec/extra.yaml whose only item has type stroy and id STORY_X gives one
-      file-placement error that names stories/STORY_X.yaml
-  implemented_by: [src/origo/rules/structure.py]
+      file-placement error that names spec/stories/STORY_X.yaml
+  implemented_by: [src/origo/store.py, src/origo/rules/structure.py]
 - id: REQ_RULE_LINK_TARGETS
   type: req
   title: Links name existing objects of an allowed type

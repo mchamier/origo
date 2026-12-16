@@ -25,8 +25,8 @@ Make every spec change follow origo's conventions, so that the validator and the
 
 ## Workflow
 
-1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`.
-2. Pick the ID: the type's prefix plus a semantic name. Check it is unique with `grep -rn "id: <ID>" spec`.
+1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`. A component (`arch`) goes in `docs/design/architecture.yaml` and a design unit in `docs/design/<ARCH id>.yaml`, under the project root.
+2. Pick the ID: the type's prefix plus a semantic name. Check it is unique with `grep -rn "id: <ID>" spec docs/design`.
 3. Fill in the fields:
    - title
    - description; for a req, one testable statement
@@ -43,7 +43,7 @@ Make every spec change follow origo's conventions, so that the validator and the
    - Set `proposed_by_ai` on every object you write except `open_question`, whose status is `open` or `resolved`.
    - When you add fields to an object whose `source` is the author's, name them in `source`, e.g. `"<quote>; want and so_that: AI proposal"`. Never present an AI-written `so_that` as the author's words; a missing one stays a gap.
    - A change of meaning to an approved object or section resets it to `proposed_by_ai`. A typo fix keeps the status and is reported.
-5. Validate. The validation hook runs `origo validate` after every change under `spec/`, by a file tool or a shell command, and sends the findings back when one is an error; `uv run origo validate spec` checks by hand.
+5. Validate. The validation hook runs `origo validate` after every change under `spec/` or `docs/design/`, by a file tool or a shell command, and sends the findings back when one is an error; `uv run origo validate spec` checks by hand.
 6. If the change adds or changes a requirement, a story or a vision section, or touches an approved object, dispatch `spec-reviewer` and fix its blockers.
 7. Show a change table (ID, change, status, source) and point to `/origo-approve`.
 

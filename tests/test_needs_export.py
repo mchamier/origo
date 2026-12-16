@@ -94,6 +94,23 @@ def test_need_keys_and_json_types(tmp_path):
         "src/booking.py",
         "src/calendar.py::book",
     ]
+    assert {"arch", "design"} <= {need["type"] for need in needs.values()}
+
+
+@pytest.mark.verifies("REQ_COMPILE_DESIGN_NEEDS", "REQ_COMPILE_NEEDS_JSON")
+def test_design_needs(tmp_path):
+    spec, needs = browse_needs(tmp_path)
+    component = spec.index()["ARCH_BOOKING"].obj
+    need = needs["ARCH_BOOKING"]
+    assert need["type"] == "arch"
+    assert need["satisfies"] == ["REQ_NO_DOUBLE_BOOKING"]
+    parts = [text for a in component.acceptance for text in (a.given, a.when, a.then)]
+    assert parts and component.failure_cases
+    for text in (*parts, *component.failure_cases):
+        assert text in need["content"]
+    unit = needs["DESIGN_SLOT_CHECK"]
+    assert unit["type"] == "design"
+    assert unit["part_of"] == ["ARCH_BOOKING"]
 
 
 @pytest.mark.verifies("REQ_DOCS_BUILD_CLEAN")

@@ -12,6 +12,8 @@ from ruamel.yaml import YAML
 
 from origo.findings import Finding, Severity
 from origo.model import (
+    Arch,
+    Design,
     OpenQuestion,
     Req,
     SpecObject,
@@ -20,10 +22,12 @@ from origo.model import (
     VisionSection,
     links_of,
 )
-from origo.store import Spec
+from origo.store import LeftOut, Spec
 
 _FILE_RULES = ("yaml-syntax", "file-shape", "encoding")
+_NO_DESIGN_PREFIXES = ("ROLE", "SCREEN", "OQ")  # a tree for these loads no design file
 _HOMES = {"VISION": "vision.md", "ROLE": "roles.yaml", "SCREEN": "screens.yaml"}
+_ARCHITECTURE = "architecture.yaml"
 
 
 class QueryError(Exception):
@@ -87,10 +91,29 @@ class _View:
             oid = obj.parent
         return None
 
+    def components_of(self, req_id: str) -> list[str]:
+        return sorted(
+            o.id for o in self.objs.values() if isinstance(o, Arch) and req_id in o.satisfies
+        )
+
+    def units_of(self, arch_id: str) -> list[str]:
+        return sorted(
+            o.id for o in self.objs.values() if isinstance(o, Design) and o.part_of == arch_id
+        )
+
     def stories_of(self, obj: SpecObject) -> list[str]:
-        if isinstance(obj, Test):
-            found = {self.story_of(target) for target in obj.verifies}
+        if isinstance(obj, Design) and isinstance(self.objs.get(obj.part_of), Arch):
+            obj = self.objs[obj.part_of]
+        targets: list[str] = []
+        if isinstance(obj, Arch):
+            targets = [t for t in obj.satisfies if isinstance(self.objs.get(t), Req)]
+        elif isinstance(obj, Test):
+            targets = list(obj.verifies)
+        if targets:
+            found = {self.story_of(target) for target in targets}
             return sorted(s for s in found if s is not None)
+        if isinstance(obj, Arch | Design):
+            return []
         story = self.story_of(obj.id)
         return [story] if story else []
 
@@ -101,6 +124,11 @@ class _View:
         out.append(_text(self.objs[oid], level, oid == mark))
         for test in self.tests_of(oid):
             out.append(_text(self.objs[test], level + 1, test == mark))
+        if isinstance(self.objs[oid], Req):
+            for comp in self.components_of(oid):
+                out.append(_text(self.objs[comp], level + 1, comp == mark))
+                for unit in self.units_of(comp):
+                    out.append(_text(self.objs[unit], level + 2, unit == mark))
         for child in self.reqs_under(oid):
             if child not in seen:
                 seen.add(child)
@@ -137,7 +165,7 @@ def tree_lines(spec: Spec, oid: str) -> list[str]:
         for sid in citing:
             out += view.story_tree(sid, oid, header=False, level=1)
         return out
-    if isinstance(obj, Story | Req | Test):
+    if isinstance(obj, Story | Req | Test | Arch | Design):
         stories = view.stories_of(obj)
         if not stories:
             return [_text(obj, 0, True)]
@@ -167,7 +195,9 @@ def context_items(spec: Spec, story_id: str) -> list[dict[str, Any]]:
     tests = sorted(
         o.id for o in view.objs.values() if isinstance(o, Test) and wanted & {*o.verifies}
     )
-    ids = [*view.cited_sections(story), story_id, *people, *reqs, *tests]
+    comps = sorted({c for r in reqs for c in view.components_of(r)})
+    units = sorted({u for c in comps for u in view.units_of(c)})
+    ids = [*view.cited_sections(story), story_id, *people, *reqs, *comps, *units, *tests]
     asked = sorted(
         o.id for o in view.objs.values() if isinstance(o, OpenQuestion) and {*ids} & {*o.affects}
     )
@@ -194,13 +224,21 @@ def list_lines(spec: Spec, type_: str | None, status: str | None, affects: str |
     return [_text(o) for o in sorted(kept, key=lambda o: o.id)]
 
 
+def _reached(item: LeftOut, ids: set[str]) -> bool:
+    return bool(
+        item.parent in ids
+        or ids & {*item.verifies, *item.satisfies}
+        or (item.part_of is not None and item.part_of in ids)
+    )
+
+
 def expand_printed(spec: Spec, ids: set[str]) -> set[str]:
     """The printed IDs plus those that would have been printed had every item loaded."""
     objs = _View.of(spec).objs
     grown = set(ids)
     for oid in ids & objs.keys():
         grown |= {t for _, t in links_of(objs[oid]) if t not in objs}
-    grown |= {i.id for i in spec.left_out if i.parent in ids or ids & set(i.verifies)}
+    grown |= {i.id for i in spec.left_out if _reached(i, ids)}
     return grown
 
 
@@ -217,25 +255,39 @@ def _ranges(spec: Spec, ids: set[str]) -> list[tuple[Path, int, float]]:
     return out
 
 
-def _holding_files(spec: Spec, ids: set[str]) -> set[Path]:
+def _design_files(spec: Spec, ids: set[str]) -> set[Path]:
+    """The files that hold the components of a printed requirement and the units of a component."""
+    files = {spec.design_dir / f"{oid}.yaml" for oid in ids if oid.startswith("ARCH_")}
+    if any(oid.startswith("REQ_") for oid in ids):
+        files.add(spec.design_dir / _ARCHITECTURE)
+    return files
+
+
+def _holding_files(spec: Spec, ids: set[str], with_design: bool) -> set[Path]:
     files = {where.path for oid, _, where in spec.occurrences() if oid in ids}
     files.update(home for oid in ids if (home := _home_file(spec, oid)) is not None)
-    return files
+    return files | (_design_files(spec, ids) if with_design else set())
 
 
 def _home_file(spec: Spec, oid: str) -> Path | None:
     prefix = oid.split("_", 1)[0]
     if prefix == "STORY":
         return spec.spec_dir / "stories" / f"{oid}.yaml"
+    if prefix == "ARCH":
+        return spec.design_dir / _ARCHITECTURE
     return spec.spec_dir / _HOMES[prefix] if prefix in _HOMES else None
 
 
 def blocking_findings(
-    spec: Spec, findings: list[Finding], ids: set[str], requested: str | None
+    spec: Spec,
+    findings: list[Finding],
+    ids: set[str],
+    requested: str | None,
+    with_design: bool = False,
 ) -> list[Finding]:
     """The errors that touch the slice: they name or lie in a printed object, or break its file."""
     ranges = _ranges(spec, ids)
-    holders = _holding_files(spec, ids | ({requested} if requested else set()))
+    holders = _holding_files(spec, ids | ({requested} if requested else set()), with_design)
 
     def inside(finding: Finding) -> bool:
         line = finding.location.line
@@ -253,3 +305,8 @@ def blocking_findings(
             or (f.rule in _FILE_RULES and f.location.path in holders)
         )
     ]
+
+
+def tree_prints_design(oid: str) -> bool:
+    """Whether the tree around this ID can print components, so their files count."""
+    return oid.split("_", 1)[0] not in _NO_DESIGN_PREFIXES

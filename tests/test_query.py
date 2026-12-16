@@ -1,9 +1,11 @@
 import pytest
 from ruamel.yaml import YAML
-from support.specs import MINIMAL, section
+from support.specs import ARCH_FILE, MINIMAL, section
 
 from origo.cli import main
-from origo.model import Req
+from origo.findings import Severity
+from origo.model import Design, Req
+from origo.validate import run_validation
 
 
 def _item(oid, type_, title, status="proposed_by_ai", **links):
@@ -291,3 +293,311 @@ def test_query_blocks_on_a_left_out_test(make_spec, capsys, command, oid):
     files = add(QUERY, "stories/STORY_A.yaml", test)
     status, out, err = run(make_spec, capsys, files, command, oid)
     assert (status, out) == (1, "") and "TEST_T" in err
+
+
+DESIGNED = {  # local: two satisfied requirements and the query fixture, unlike support.specs
+    **QUERY,
+    ARCH_FILE: _item("ARCH_A", "arch", "Comp A", satisfies="[REQ_A, REQ_C]"),
+    "../docs/design/ARCH_A.yaml": _item("DESIGN_A", "design", "Unit A", part_of="ARCH_A"),
+}
+
+
+def _arch(level, star=False):
+    return _line("ARCH_A", "Comp A", level, star, "arch")
+
+
+def _unit(level, star=False):
+    return _line("DESIGN_A", "Unit A", level, star, "design")
+
+
+def _nine(arch_star, unit_star):
+    return [
+        _X,
+        _S,
+        _line("REQ_A", "Req A", 1),
+        _arch(2, arch_star),
+        _unit(3, unit_star),
+        _line("REQ_B", "Req B", 2),
+        _line("REQ_C", "Req C", 1),
+        _arch(2, arch_star),
+        _unit(3, unit_star),
+    ]
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE")
+def test_tree_of_a_design_unit(make_spec, capsys):
+    assert _tree(make_spec, capsys, DESIGNED, "DESIGN_A") == _nine(False, True)
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE")
+def test_tree_of_a_component(make_spec, capsys):
+    assert _tree(make_spec, capsys, DESIGNED, "ARCH_A") == _nine(True, False)
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE", "STORY_RECORD_DESIGN")
+def test_tree_order_under_a_req(make_spec, capsys):
+    files = add(
+        DESIGNED, "stories/STORY_A.yaml", _item("TEST_M", "test", "Test M", verifies="REQ_A")
+    )
+    assert _tree(make_spec, capsys, files, "REQ_B") == [
+        _X,
+        _S,
+        _line("REQ_A", "Req A", 1),
+        _line("TEST_M", "Test M", 2, type_="test"),
+        _arch(2),
+        _unit(3),
+        _line("REQ_B", "Req B", 2, True),
+        _line("REQ_C", "Req C", 1),
+        _arch(2),
+        _unit(3),
+    ]
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE")
+def test_tree_of_a_section_reaches_units(make_spec, capsys):
+    assert _tree(make_spec, capsys, DESIGNED, "VISION_X") == [
+        _line("VISION_X", "Outcome X", 0, True, "vision"),
+        _line("STORY_A", "Story A", 1, type_="story"),
+        _line("REQ_A", "Req A", 2),
+        _arch(3),
+        _unit(4),
+        _line("REQ_B", "Req B", 3),
+        _line("REQ_C", "Req C", 2),
+        _arch(3),
+        _unit(4),
+    ]
+
+
+@pytest.mark.verifies("REQ_QUERY_SHOW")
+def test_show_part_of_as_one_id(make_spec, capsys):
+    status, out, _ = run(make_spec, capsys, DESIGNED, "show", "DESIGN_A")
+    data = _load(out)
+    assert status == 0 and data["part_of"] == "ARCH_A"
+    order = list(Design.model_fields)
+    assert list(data) == sorted(data, key=order.index)
+
+
+@pytest.mark.verifies("REQ_QUERY_LIST", "STORY_RECORD_DESIGN")
+def test_list_by_design_types(make_spec, capsys):
+    run_list = lambda kind: run(make_spec, capsys, DESIGNED, "list", "--type", kind)  # noqa: E731
+    assert run_list("design") == (0, "DESIGN_A (design, proposed_by_ai) Unit A\n", "")
+    assert run_list("arch") == (0, "ARCH_A (arch, proposed_by_ai) Comp A\n", "")
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT", "STORY_RECORD_DESIGN")
+def test_context_adds_components_and_units(make_spec, capsys):
+    extra = (
+        _item("REQ_B", "req", "B", parent="REQ_A")
+        + _item("TEST_A", "test", "A", verifies="REQ_A")
+        + _item("TEST_S", "test", "S", verifies="STORY_A")
+    )
+    story_b = _item("STORY_B", "story", "B", vision="[VISION_X]") + _item(
+        "REQ_X", "req", "X", parent="STORY_B"
+    )
+    questions = (
+        _item("OQ_A", "open_question", "A", "open", affects="REQ_A")
+        + _item("OQ_C", "open_question", "C", "resolved", affects="REQ_B", resolution="done")
+        + _item("OQ_D", "open_question", "D", "open", affects="DESIGN_A")
+    )
+    files = add(MINIMAL, "stories/STORY_A.yaml", extra) | {
+        "stories/STORY_B.yaml": story_b,
+        "../docs/design/architecture.yaml": _item("ARCH_A", "arch", "A", satisfies="[REQ_B]")
+        + _item("ARCH_B", "arch", "B", satisfies="[REQ_X]"),
+        "../docs/design/ARCH_A.yaml": _item("DESIGN_A", "design", "A", part_of="ARCH_A"),
+        "../docs/design/ARCH_B.yaml": _item("DESIGN_B", "design", "B", part_of="ARCH_B"),
+        "questions.yaml": questions,
+    }
+    status, out, err = run(make_spec, capsys, files, "context", "STORY_A")
+    assert (status, err) == (0, "")
+    assert not [f for f in run_validation(make_spec(files))[1] if f.severity is Severity.ERROR]
+    expected = ["VISION_X", "STORY_A", "REQ_A", "REQ_B", "ARCH_A", "DESIGN_A"]
+    assert _ids(out) == [*expected, "TEST_A", "TEST_S", "OQ_A", "OQ_C", "OQ_D"]
+
+
+BROKEN = "- id: [unclosed\n"
+_BOGUS_ARCH = _item("ARCH_A", "arch", "Comp A", "bogus", satisfies="[REQ_A, REQ_C]")
+_BOGUS_UNIT = _item("DESIGN_A", "design", "Unit A", "bogus", part_of="ARCH_A")
+_UNIT_FILE = "../docs/design/ARCH_A.yaml"
+_OQ = _item("OQ_A", "open_question", "Q", "open", affects="[REQ_A]")
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+@pytest.mark.parametrize(
+    ("files", "argv", "status", "wanted", "unwanted"),
+    [
+        (
+            {**DESIGNED, ARCH_FILE: BROKEN},
+            ["tree", "REQ_A"],
+            1,
+            ["docs/design/architecture.yaml:", "[yaml-syntax]"],
+            [],
+        ),
+        (
+            {**DESIGNED, ARCH_FILE: BROKEN},
+            ["context", "STORY_A"],
+            1,
+            ["docs/design/architecture.yaml:", "[yaml-syntax]"],
+            [],
+        ),
+        (
+            {**DESIGNED, _UNIT_FILE: BROKEN},
+            ["context", "STORY_A"],
+            1,
+            ["docs/design/ARCH_A.yaml"],
+            [],
+        ),
+        ({**DESIGNED, _UNIT_FILE: BROKEN}, ["tree", "ARCH_A"], 1, ["docs/design/ARCH_A.yaml"], []),
+        (
+            {**DESIGNED, ARCH_FILE: _BOGUS_ARCH},
+            ["context", "STORY_A"],
+            1,
+            ["[schema]", "ARCH_A"],
+            [],
+        ),
+        (
+            {**DESIGNED, ARCH_FILE: BROKEN},
+            ["show", "ARCH_A"],
+            1,
+            ["[yaml-syntax]"],
+            ["unknown ID"],
+        ),
+        (
+            {**DESIGNED, _UNIT_FILE: _BOGUS_UNIT},
+            ["tree", "ARCH_A"],
+            1,
+            ["[schema]", "DESIGN_A"],
+            [],
+        ),
+    ],
+)
+def test_query_blocks_on_design_files(make_spec, capsys, files, argv, status, wanted, unwanted):
+    code, out, err = run(make_spec, capsys, files, *argv)
+    assert (code, out) == (status, "")
+    assert all(part in err for part in wanted)
+    assert not any(part in err for part in unwanted)
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_unit_in_a_broken_file_is_unknown(make_spec, capsys):
+    files = {**DESIGNED, _UNIT_FILE: BROKEN}
+    assert run(make_spec, capsys, files, "show", "DESIGN_A") == (1, "", "unknown ID: DESIGN_A\n")
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_broken_architecture_is_elsewhere_for_show(make_spec, capsys):
+    files = {**QUERY, ARCH_FILE: BROKEN}
+    status, out, err = run(make_spec, capsys, files, "show", "REQ_A")
+    assert status == 0 and _load(out)["id"] == "REQ_A"
+    assert err == "1 error(s) elsewhere; run origo validate\n"
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_tree_of_a_question_ignores_design_files(make_spec, capsys):
+    files = {**QUERY, ARCH_FILE: BROKEN, "questions.yaml": _OQ}
+    status, out, _ = run(make_spec, capsys, files, "tree", "OQ_A")
+    assert status == 0 and out.startswith("OQ_A (open_question, open) Q *")
+
+
+_ARCH_S = _item("ARCH_S", "arch", "Comp S", satisfies="[STORY_A]")
+_ARCH_RS = _item("ARCH_S", "arch", "Comp S", satisfies="[REQ_A, STORY_A]")
+_UNIT_R = _item("DESIGN_R", "design", "Unit R", part_of="REQ_A")
+_UNIT_S_FILE = "../docs/design/ARCH_S.yaml"
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE", "REQ_QUERY_ERRORS")
+@pytest.mark.parametrize(
+    ("files", "oid"),
+    [
+        ({**QUERY, ARCH_FILE: _ARCH_S}, "ARCH_S"),
+        ({**QUERY, ARCH_FILE: _ARCH_S, _UNIT_S_FILE: _UNIT_R}, "DESIGN_R"),
+        ({**QUERY, ARCH_FILE: _ARCH_RS}, "ARCH_S"),
+    ],
+)
+def test_tree_keeps_the_requested_design_object(make_spec, capsys, files, oid):
+    status, out, err = run(make_spec, capsys, files, "tree", oid)
+    assert (status, out) == (1, "")
+    assert oid in err and "[link-target]" in err
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_unknown_id_beats_a_broken_architecture(make_spec, capsys):
+    files = {**QUERY, ARCH_FILE: BROKEN}
+    assert run(make_spec, capsys, files, "tree", "REQ_Z") == (1, "", "unknown ID: REQ_Z\n")
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_unknown_component_still_blocks_on_a_broken_architecture(make_spec, capsys):
+    files = {**QUERY, ARCH_FILE: BROKEN}
+    status, out, err = run(make_spec, capsys, files, "tree", "ARCH_Z")
+    assert (status, out) == (1, "") and "[yaml-syntax]" in err
+
+
+_STORY_B = _item("STORY_B", "story", "Story B", vision="[VISION_X]") + _item(
+    "REQ_X", "req", "Req X", parent="STORY_B"
+)
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE")
+def test_tree_of_a_component_reaching_two_stories(make_spec, capsys):
+    files = {
+        **QUERY,
+        "stories/STORY_B.yaml": _STORY_B,
+        ARCH_FILE: _item("ARCH_A", "arch", "Comp A", satisfies="[REQ_X, REQ_A]"),
+    }
+    lines = _tree(make_spec, capsys, files, "ARCH_A")
+    stories = [line.split()[0] for line in lines if "(story," in line]
+    assert stories == ["STORY_A", "STORY_B"]
+    starred = [line.strip() for line in lines if line.endswith("*")]
+    assert starred == [_arch(0, True), _arch(0, True)]
+
+
+@pytest.mark.verifies("REQ_QUERY_TREE")
+def test_tree_orders_components_and_units_by_id(make_spec, capsys):
+    files = {
+        **QUERY,
+        ARCH_FILE: _item("ARCH_B", "arch", "B", satisfies="[REQ_A]")
+        + _item("ARCH_A", "arch", "A", satisfies="[REQ_A]"),
+        "../docs/design/ARCH_A.yaml": _item("DESIGN_A2", "design", "A2", part_of="ARCH_A")
+        + _item("DESIGN_A1", "design", "A1", part_of="ARCH_A"),
+    }
+    lines = _tree(make_spec, capsys, files, "REQ_A")
+    ids = [line.split()[0] for line in lines]
+    assert ids[2:] == ["REQ_A", "ARCH_A", "DESIGN_A1", "DESIGN_A2", "ARCH_B", "REQ_B", "REQ_C"]
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT")
+def test_context_orders_components_then_units_by_id(make_spec, capsys):
+    files = {
+        **QUERY,
+        ARCH_FILE: _item("ARCH_B", "arch", "B", satisfies="[REQ_A]")
+        + _item("ARCH_A", "arch", "A", satisfies="[REQ_A]"),
+        "../docs/design/ARCH_A.yaml": _item("DESIGN_A2", "design", "A2", part_of="ARCH_A")
+        + _item("DESIGN_A1", "design", "A1", part_of="ARCH_A"),
+        "../docs/design/ARCH_B.yaml": _item("DESIGN_B2", "design", "B2", part_of="ARCH_B")
+        + _item("DESIGN_B1", "design", "B1", part_of="ARCH_B"),
+    }
+    status, out, err = run(make_spec, capsys, files, "context", "STORY_A")
+    assert (status, err) == (0, "")
+    ids = [i for i in _ids(out) if i.startswith(("ARCH", "DESIGN"))]
+    assert ids == ["ARCH_A", "ARCH_B", "DESIGN_A1", "DESIGN_A2", "DESIGN_B1", "DESIGN_B2"]
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_broken_file_of_a_component_outside_the_slice_is_elsewhere(make_spec, capsys):
+    files = {
+        **QUERY,
+        "stories/STORY_B.yaml": _STORY_B,
+        ARCH_FILE: _item("ARCH_B", "arch", "B", satisfies="[REQ_X]"),
+        "../docs/design/ARCH_B.yaml": BROKEN,
+    }
+    status, out, err = run(make_spec, capsys, files, "context", "STORY_A")
+    assert status == 0 and "STORY_A" in out
+    assert err == "1 error(s) elsewhere; run origo validate\n"
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_tree_of_a_role_ignores_a_broken_architecture(make_spec, capsys):
+    role = _item("ROLE_USER", "role", "User", "approved")
+    files = {**QUERY, ARCH_FILE: BROKEN, "roles.yaml": role}
+    status, out, _ = run(make_spec, capsys, files, "tree", "ROLE_USER")
+    assert status == 0 and out.startswith("ROLE_USER")

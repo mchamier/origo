@@ -11,7 +11,9 @@ from origo.model import (
     LINK_FIELDS,
     LINK_TARGETS,
     MODEL_BY_TYPE,
+    Arch,
     Criticality,
+    Design,
     ObjectType,
     ProjectMeta,
     QuestionStatus,
@@ -68,6 +70,16 @@ QUESTION = {
 }
 
 
+PARTS = {
+    "title": "T",
+    "status": "proposed_by_ai",
+    "acceptance": [{"given": "g", "when": "w", "then": "t"}],
+    "failure_cases": ["f"],
+}
+ARCH = {"id": "ARCH_A", "type": "arch", "satisfies": ["REQ_A"], **PARTS}
+DESIGN = {"id": "DESIGN_A", "type": "design", "part_of": "ARCH_A", **PARTS}
+
+
 def locs(exc: pytest.ExceptionInfo[ValidationError]) -> list[tuple[object, ...]]:
     return [e["loc"] for e in exc.value.errors()]
 
@@ -97,7 +109,7 @@ def test_model_follows_the_attribute_table():
         ["outcome", "out_of_scope", "context"],
     ]
     assert [t.value for t in ObjectType] == [
-        "vision", "role", "story", "screen", "req", "test", "open_question",
+        "vision", "role", "story", "screen", "req", "test", "open_question", "arch", "design",
     ]  # fmt: skip
     common = {"id", "type", "title", "description", "status", "source"}
     rated = {"criticality", "acceptance", "failure_cases"}
@@ -119,6 +131,8 @@ def test_model_follows_the_attribute_table():
             common | {"resolution", "alternatives", "rationale", "affects"},
             4,
         ),
+        ObjectType.ARCH: (common | {"acceptance", "failure_cases", "satisfies"}, 5),
+        ObjectType.DESIGN: (common | {"acceptance", "failure_cases", "part_of"}, 5),
     }
     for object_type, (fields, required_count) in expected.items():
         model = MODEL_BY_TYPE[object_type]
@@ -344,6 +358,8 @@ def test_rejects_unknown_field():
         (parse_object, {**BOOKING_STORY, "id": "STORY__A"}, "pattern"),
         (parse_object, {**BOOKING_STORY, "id": "STORY_BOOK_VISIT\n"}, "pattern"),
         (SectionMeta.model_validate, {**BOOKING_SECTION, "id": "ROLE_X"}, "prefix VISION_"),
+        (parse_object, {**DESIGN, "id": "ARCH_LOADER"}, "DESIGN_"),
+        (parse_object, {**ARCH, "id": "DESIGN_X"}, "ARCH_"),
     ],
 )
 def test_rejects_bad_ids(parse, data, match):
@@ -407,7 +423,7 @@ def test_link_table_matches_model_fields():
         assert declared == set(model.model_fields) & set(LINK_FIELDS), object_type
 
 
-@pytest.mark.verifies("REQ_LINK_TYPES")
+@pytest.mark.verifies("REQ_LINK_TYPES", "REQ_DESIGN_LINKS")
 def test_link_table_incoming_titles():
     assert INCOMING_TITLES == {
         "parent": "children",
@@ -416,8 +432,14 @@ def test_link_table_incoming_titles():
         "verifies": "verified_by",
         "affects": "affected_by",
         "vision": "realized_by",
+        "satisfies": "satisfied_by",
+        "part_of": "units",
     }
     assert tuple(INCOMING_TITLES) == LINK_FIELDS
+    assert LINK_FIELDS[-2:] == ("satisfies", "part_of")
+    assert LINK_TARGETS[("satisfies", ObjectType.ARCH)] == frozenset({ObjectType.REQ})
+    assert LINK_TARGETS[("part_of", ObjectType.DESIGN)] == frozenset({ObjectType.ARCH})
+    assert LINK_TARGETS[("verifies", ObjectType.TEST)] == {ObjectType.STORY, ObjectType.REQ}
     assert "implemented_by" not in INCOMING_TITLES
 
 
@@ -444,3 +466,63 @@ def test_project_meta_is_strict(data, key):
     with pytest.raises(ValidationError) as exc:
         ProjectMeta.model_validate(data)
     assert exc.value.errors()[0]["loc"] == (key,)
+
+
+@pytest.mark.verifies("REQ_ARCH_OBJECTS", "REQ_DESIGN_OBJECTS")
+def test_arch_and_design_parse():
+    arch = parse_object(ARCH)
+    assert isinstance(arch, Arch) and arch.satisfies == ["REQ_A"]
+    assert arch.acceptance[0].then == "t" and arch.failure_cases == ["f"]
+    design = parse_object(DESIGN)
+    assert isinstance(design, Design) and design.part_of == "ARCH_A"
+    assert design.acceptance[0].when == "w" and design.failure_cases == ["f"]
+
+
+@pytest.mark.verifies("REQ_ARCH_OBJECTS")
+@pytest.mark.parametrize(
+    "change, key",
+    [
+        ({"satisfies": None}, "satisfies"),
+        ({"satisfies": []}, "satisfies"),
+        ({"__drop": "satisfies"}, "satisfies"),
+        ({"part_of": "ARCH_B"}, "part_of"),
+        ({"location": "src"}, "location"),
+        ({"uses": ["ARCH_B"]}, "uses"),
+        ({"criticality": "high"}, "criticality"),
+        ({"implemented_by": ["src/x.py"]}, "implemented_by"),
+    ],
+)
+def test_arch_rejects(change, key):
+    drop = change.get("__drop")
+    data = {k: v for k, v in ARCH.items() if k != drop} | {
+        k: v for k, v in change.items() if k != "__drop"
+    }
+    with pytest.raises(ValidationError, match=key):
+        parse_object(data)
+
+
+@pytest.mark.verifies("REQ_DESIGN_OBJECTS", "REQ_DESIGN_LINKS")
+@pytest.mark.parametrize(
+    "change, key",
+    [
+        ({"part_of": ["ARCH_A"]}, "part_of"),
+        ({"part_of": ["ARCH_A", "ARCH_B"]}, "part_of"),
+        ({"part_of": "ARCH_A, ARCH_B"}, "part_of"),
+        ({"__drop": "part_of"}, "part_of"),
+        ({"satisfies": ["REQ_A"]}, "satisfies"),
+        ({"implemented_by": ["src/x.py"]}, "implemented_by"),
+        ({"criticality": "high"}, "criticality"),
+    ],
+)
+def test_design_rejects(change, key):
+    drop = change.get("__drop")
+    data = {k: v for k, v in DESIGN.items() if k != drop} | {
+        k: v for k, v in change.items() if k != "__drop"
+    }
+    with pytest.raises(ValidationError, match=key):
+        parse_object(data)
+
+
+@pytest.mark.verifies("REQ_DESIGN_LINKS")
+def test_scalar_satisfies_becomes_list():
+    assert parse_object({**ARCH, "satisfies": "REQ_A"}).satisfies == ["REQ_A"]

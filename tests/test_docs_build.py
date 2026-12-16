@@ -68,6 +68,22 @@ def test_links_show_at_both_ends(browse_site):
     )
 
 
+@pytest.mark.verifies("REQ_COMPILE_DESIGN_NEEDS", "STORY_RECORD_DESIGN", "REQ_DOCS_BUILD_CLEAN")
+def test_design_links_on_the_site(browse_site):
+    status, result, text, _, _ = browse_site
+    assert status == 0
+    assert result.returncode == 0, result.stderr
+    req = need_block(text, "REQ_NO_DOUBLE_BOOKING")
+    component = need_block(text, "ARCH_BOOKING")
+    unit = need_block(text, "DESIGN_SLOT_CHECK")
+    assert "ARCH_BOOKING" in _line(req, "satisfied_by: ")
+    assert "REQ_NO_DOUBLE_BOOKING" in _line(component, "satisfies: ")
+    units = _line(component, "units: ")
+    assert "DESIGN_CALENDAR_SYNC" in units
+    assert "DESIGN_SLOT_CHECK" in units
+    assert "ARCH_BOOKING" in _line(unit, "part_of: ")
+
+
 def _line(block: str, prefix: str) -> str:
     return "\n".join(line for line in block.splitlines() if line.startswith(prefix))
 

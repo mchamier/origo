@@ -18,7 +18,7 @@
     - given: origo's own spec stored in the git repository
       when: the engineer runs origo validate on it
       then: origo validate reports no error finding, and every section and object loads as
-        one of the seven core types
+        one of the model's types
   failure_cases:
     - a story file with a YAML syntax error gives a yaml-syntax error finding for that
       file and no other finding, so origo validate exits 1
@@ -27,8 +27,10 @@
   title: The loader reads the listed spec files in a fixed order and reports the others
   description: >-
     The loader reads project.yaml, vision.md, roles.yaml, screens.yaml and questions.yaml,
-    then stories/*.yaml sorted by name, in that order, then the unlisted YAML files sorted
-    by path by code point, and loads the objects of each file in the order they appear. In
+    then stories/*.yaml sorted by name, in that order, then the listed files of the design
+    directory, then the unlisted YAML files sorted by path by code point, and then those of
+    the design directory (REQ_DESIGN_LOAD_ORDER), and loads the objects of each file in the
+    order they appear. In
     M0 only project.yaml is required, and a missing vision.md, roles.yaml, screens.yaml,
     questions.yaml or story file gives no load finding. A missing project.yaml is reported
     per REQ_LOAD_ERRORS_AS_FINDINGS. Whether a spec is complete, for example a spec without
@@ -52,14 +54,18 @@
     stories/old/, gives exactly one unexpected-file warning, naming the directory, when it
     holds no typed file at any depth, and then nothing inside it gives a warning of its own.
     Only the topmost such directory is judged, over all depths below it, and a directory
-    nested inside it is not judged on its own.
+    nested inside it is not judged on its own. When the project's design directory
+    docs/design/ (REQ_DESIGN_DIRECTORY) lies inside the spec directory, as it does for the
+    spec directory docs, it is left out of everything above: none of its files is
+    unlisted, and it is not a subdirectory that is judged.
   parent: STORY_STORE_TYPED_SPEC
   status: approved
   source: "Marcin, 2026-11-02 planning session; Marcin, 2026-11-10, vision-document
     brainstorm; Marcin, 2026-11-13, persona review gate and its re-check; Marcin,
     2026-12-09, STORY_VALIDATE_CHANGE persona review gate, for a top-level mapping; the
-    order of unlisted files, the project.yaml checks, the order within a file and
-    failure_cases: AI proposal"
+    order of unlisted files, the project.yaml checks, the order within a file,
+    failure_cases, and the design directory inside the spec directory and in the load
+    order: AI proposal"
   acceptance:
     - given: a spec with project.yaml, vision.md, roles.yaml and story files but no
         screens.yaml or questions.yaml, plus a CLAUDE.md that contains an example origo
@@ -87,14 +93,16 @@
   implemented_by: [src/origo/model.py, src/origo/store.py]
 - id: REQ_OBJECT_TYPES
   type: req
-  title: Seven core types with their attributes and values
+  title: Nine core types with their attributes and values
   description: |-
-    The model defines the seven core types vision, role, story, screen, req, test and
-    open_question. A vision object is a section of vision.md (REQ_VISION_SECTIONS): its
-    title is the heading text, its body is the text below its block, and its block holds
-    its other attributes. The other six are the YAML types. Every type requires id, title
-    and status and may have source, which a draft requires (REQ_PROVENANCE). A YAML type
-    also requires type and may have description. The other attributes per type:
+    The model defines nine core types: vision, role, story, screen, req, test and
+    open_question, and arch and design, the types of the design layer, whose own
+    attributes REQ_ARCH_OBJECTS and REQ_DESIGN_OBJECTS give. A vision object is a section
+    of vision.md (REQ_VISION_SECTIONS): its title is the heading text, its body is the text
+    below its block, and its block holds its other attributes. The other eight are the YAML
+    types. Every type requires id, title and status and may have source, which a draft
+    requires (REQ_PROVENANCE). A YAML type also requires type and may have description.
+    The other attributes of the first seven types:
 
     | Attributes | Required on | Optional on |
     |---|---|---|
@@ -125,14 +133,14 @@
   source: "origo_goal.md §7; Marcin, 2026-11-02 planning session; Marcin, 2026-11-09,
     goals-layer brainstorm; Marcin, 2026-11-10, vision-document brainstorm; Marcin,
     2026-11-13, persona review gate; value types, the empty-value rule and failure_cases:
-    AI proposal"
+    AI proposal; arch and design: Marcin, 2026-12-11, M1 brainstorm"
   acceptance:
-    - given: one valid object of each of the seven types, the vision as a section of
-        vision.md
+    - given: one valid object of each of the nine types, the vision as a section of
+        vision.md and the arch and design objects in docs/design/
       when: the spec is loaded
       then: every object parses as its own type
   failure_cases:
-    - an object with type feature gives a schema finding that names feature and the seven
+    - an object with type feature gives a schema finding that names feature and the nine
       types
     - a story with only id, type, title, status and vision parses with no finding
     - a story with significance wont is a schema error
@@ -150,13 +158,16 @@
   type: req
   title: IDs are the type prefix plus a name matching the ID pattern
   description: "The whole ID matches
-    ^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9]+(_[A-Z0-9]+)*$, and its prefix is the
-    one fixed for the object's type: VISION for vision, ROLE for role, STORY for story,
-    SCREEN for screen, REQ for req, TEST for test and OQ for open_question. Semantic names
+    ^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9]+(_[A-Z0-9]+)*$, and its
+    prefix is the one fixed for the object's type: VISION for vision, ROLE for role, STORY
+    for story, SCREEN for screen, REQ for req, TEST for test, OQ for open_question, ARCH
+    for arch and DESIGN for design. Semantic names
     are origo's own convention, written in spec/CLAUDE.md, not a model rule, and so is the
     _EXAMPLE suffix that marks placeholder IDs in documentation."
   parent: STORY_STORE_TYPED_SPEC
   status: approved
+  source: "the prefix DESIGN: Marcin, 2026-12-11, record-design review gate
+    (OQ_RECORD_DESIGN_EDGE_CASES); the rest: AI proposal"
   acceptance:
     - given: a story whose id starts with REQ_
       when: the spec is loaded
@@ -167,6 +178,8 @@
     - a story with the ID FEAT_003, the origo_goal.md §7 example, gives a schema finding,
       because FEAT is not a prefix
     - "an ID followed by a newline, as the YAML block scalar id: | gives, is a schema error"
+    - a design unit with the ID ARCH_LOADER gives a schema finding, because the prefix of
+      design is DESIGN
   implemented_by: [src/origo/model.py]
 - id: REQ_LINK_TYPES
   type: req
@@ -186,6 +199,8 @@
     | affects | open_question | any type, vision included | 0..n | affected_by |
     | implemented_by | story, req, test | code references, not IDs | 0..n | none |
 
+    REQ_DESIGN_LINKS adds the rows satisfies and part_of for the design layer, and the link
+    table is these rows and those together.
     implemented_by holds code references, which are not ID links: a code reference is a
     path, optionally followed by a double colon and a symbol, path[::symbol]; a commit is
     not a code reference. Where a path may point is owned by
@@ -201,12 +216,12 @@
     titles in the model: Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate; code references
     as paths only: Marcin, 2026-12-10, M0 close-out review; a scalar
     implemented_by, null values, the ID pattern of link values, the incoming title names,
-    acceptance and failure_cases: AI proposal"
+    acceptance, failure_cases and the reference to REQ_DESIGN_LINKS: AI proposal"
   acceptance:
     - given: a story with actor set to one role ID instead of a list
       when: the spec is loaded
       then: the story is accepted and its actor list holds that one role
-    - given: the model's seven types and its link table
+    - given: the model's nine types and its link table
       when: the fields of each type are compared with the table
       then: for each type, the fields that hold object IDs are exactly the table's ID-link
         rows, all but implemented_by, with that type as a source

@@ -19,6 +19,7 @@ from origo.query import (
     list_lines,
     show_object,
     tree_lines,
+    tree_prints_design,
 )
 from origo.store import Spec
 from origo.validate import run_validation
@@ -54,14 +55,14 @@ def _first_words(lines: list[str]) -> set[str]:
     return {line.split()[0] for line in lines}
 
 
-def _query(spec_dir: Path, requested: str | None, render: Render) -> int:
+def _query(spec_dir: Path, requested: str | None, render: Render, with_design: bool = False) -> int:
     spec, findings = run_validation(spec_dir)
     problem = ""
     try:
         text, printed = render(spec)
     except QueryError as exc:
         text, printed, problem = "", {requested} if requested else set(), str(exc)
-    blocking = blocking_findings(spec, findings, printed, requested)
+    blocking = blocking_findings(spec, findings, printed, requested, with_design and not problem)
     if blocking:
         print(format_text(blocking, spec.root), file=sys.stderr)
         return 1
@@ -117,6 +118,13 @@ def _add_query_commands(commands: Any) -> None:
     found.add_argument("spec_dir", nargs="?", default="spec", type=Path, metavar="SPEC_DIR")
 
 
+def _with_design(args: argparse.Namespace) -> bool:
+    """Whether the command prints components: context does, and tree unless for ROLE, SCREEN, OQ."""
+    if args.command == "tree":
+        return tree_prints_design(args.oid)
+    return bool(args.command == "context")
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "validate":
         return _validate(args.spec_dir, args.output)
@@ -126,7 +134,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _query(args.spec_dir, args.affects, _render_list(args))
     renders = {"show": _render_show, "tree": _render_tree, "context": _render_context}
     if args.command in renders:
-        return _query(args.spec_dir, args.oid, renders[args.command](args.oid))
+        return _query(args.spec_dir, args.oid, renders[args.command](args.oid), _with_design(args))
     return 0
 
 

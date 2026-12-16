@@ -177,7 +177,9 @@ def test_plan_size_cap_exempts_older_plans(tmp_path):
 
 
 # FEAT, GOAL, NONGOAL stay, so a stale mention of a removed ID fails the existence test.
-ID_TOKEN = r"\b(?:VISION|GOAL|NONGOAL|ROLE|FEAT|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9_]*[A-Z0-9]\b"
+ID_TOKEN = (
+    r"\b(?:VISION|GOAL|NONGOAL|ROLE|FEAT|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9_]*[A-Z0-9]\b"
+)
 
 
 def test_ids_in_ai_files_exist_in_spec():

@@ -13,6 +13,7 @@ origo is an AI spec framework. A non-technical author describes an app in conver
 - `tests/`: pytest tests.
 - `tools/`: scripts for the git hooks and contributors: the `Refs:` check, `verifies` markers, squash `Refs:` and token reports.
 - `experiments/`: throwaway spike material, such as `interview-spike-01`; only the skills a spike yields are kept.
+- `docs/design/`: where origo reads a project's components and design units, `architecture.yaml` and `<ARCH id>.yaml`, with its spec (the parent of SPEC_DIR); origo's own spec has none yet.
 - `build/`: output of `make docs`, the generated Sphinx-Needs project and site (git-ignored).
 - `.superpowers/reviews/`: review records that `origo-approve` checks (git-ignored)
 - `docs/plans/`: plans and plan-time design notes, local and ignored by git (OQ_PLANS_LOCATION); brainstorming designs go here too, not to `docs/superpowers/specs/`. A plan is an index `<date>-<topic>-plan.md` with one brief per task in `<date>-<topic>/task-<n>.md`, and changes are appended as amendments (OQ_PLAN_SHAPE). Plans reference spec IDs and are never the source of truth. `make check` still checks the local files' size and model lines. Before checking out a commit older than the one that untracked them, back up `docs/plans/`: git would overwrite and then delete them.
@@ -90,7 +91,7 @@ Project skills live in `.claude/skills/`. Each skill does one job, and skills wo
 | Hook | What it does |
 |---|---|
 | `.claude/hooks/session_context.py` | SessionStart: prints every active plan and its next step (done and superseded plans are skipped), objects and `spec/vision.md` sections awaiting approval, open questions |
-| `.claude/hooks/validate_spec.py` | PreToolUse, PostToolUse and PostToolUseFailure: after every agent change under `spec/`, by a file tool or a shell command, runs `origo validate`, sends all findings back when one is an error, and says when validation did not complete |
+| `.claude/hooks/validate_spec.py` | PreToolUse, PostToolUse and PostToolUseFailure: after every agent change under `spec/` or `docs/design/`, by a file tool or a shell command, runs `origo validate`, sends all findings back when one is an error, and says when validation did not complete |
 | `.githooks/commit-msg` | Requires `Refs:` lines naming existing or removed IDs when spec, src or tests are staged |
 | `.githooks/pre-commit` | Runs `make check` before every commit |
 

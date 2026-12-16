@@ -1,0 +1,388 @@
+- id: STORY_RECORD_DESIGN
+  type: story
+  title: Record the architecture and design between requirements and code
+  description: >-
+    The engineer carries the requirements into an architecture and a detailed design that
+    trace back to them, the left arm of a V model whose right arm is the tests at each
+    level. Components (type arch) satisfy requirements, and design units (type design) are
+    each part of one component. They live in docs/design/ under the project root, apart
+    from spec/, which keeps what origo must do, and they load with the spec, so origo
+    validates, queries and compiles them like requirements. How code points to the design
+    unit it implements, with a marker, and how test code links to components and design
+    units are later stories' (OQ_DESIGN_LAYER, OQ_TEST_LINKING); until then requirements
+    keep implemented_by (OQ_RETIRE_IMPLEMENTED_BY). A requirement that no component
+    satisfies and a component without design units give no finding: they are gaps for the
+    gap report (OQ_GAP_REPORT).
+  actor: [ROLE_ENGINEER]
+  want: to carry my requirements into components that satisfy them and design units that
+    are part of those components
+  so_that: a coding agent gets the architecture and design it must follow together with a
+    story's requirements, and each layer is validated, traced and approved like the
+    requirements
+  vision: [VISION_AGENTS_ASSIST, VISION_TRACE_TO_CODE]
+  significance: must
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm (V model with arch and design types);
+    docs/design/: Marcin, 2026-12-11, record-design plan amendment; actor, want, so_that,
+    significance, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: a project whose spec holds the requirement REQ_A under STORY_A, and whose
+        docs/design/ holds the component ARCH_A, which satisfies REQ_A, and the design unit
+        DESIGN_A, which is part of ARCH_A
+      when: the engineer runs origo validate, origo tree REQ_A and origo context STORY_A
+      then: origo validate reports no error finding, the tree shows ARCH_A under REQ_A and
+        DESIGN_A under ARCH_A, and the context lists ARCH_A and DESIGN_A after the
+        requirements
+    - given: the same project
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes, ARCH_A's need links to REQ_A and DESIGN_A's need to ARCH_A,
+        and each link also shows at its target, ARCH_A under satisfied_by at REQ_A and
+        DESIGN_A under units at ARCH_A
+    - given: the same project
+      when: origo list --type design runs
+      then: it prints exactly the line of DESIGN_A
+  failure_cases:
+    - a design unit placed in a story file gives a file-placement error that names its
+      design file in docs/design/
+    - a component whose satisfies names a story gives a link-target error
+    - a project without docs/design/ validates as before, with no component and no finding
+- id: REQ_ARCH_OBJECTS
+  type: req
+  title: A component is a flat object that satisfies one or more requirements
+  description: >-
+    An arch object, a component, is a part of the system that satisfies one or more
+    requirements. It requires id, type, title, status and satisfies, the requirements it
+    satisfies (REQ_DESIGN_LINKS). It may have description, which states its
+    responsibilities and interfaces in prose, source, and acceptance and failure_cases,
+    the criteria that tests of the component check. Its ID has the prefix ARCH
+    (REQ_ID_FORMAT). Components are flat: a component is part of no other component, and
+    its interfaces are not objects of their own. Where a component lives in the source tree
+    and which components it uses are added later (OQ_SOURCE_STRUCTURE). The status values
+    and the value rules are those of REQ_OBJECT_TYPES, and a component is approved on its
+    own, also while a requirement it satisfies is not.
+  parent: STORY_RECORD_DESIGN
+  criticality: high
+  status: approved
+  implemented_by: [src/origo/model.py]
+  source: "Marcin, 2026-12-11, M1 brainstorm, for the arch type; Marcin, 2026-12-11,
+    record-design plan amendment, for flat components without location and uses; Marcin,
+    2026-12-11, record-design review gate, for acceptance and failure_cases on a component
+    (OQ_RECORD_DESIGN_EDGE_CASES); the other attributes, approval on its own, and the
+    acceptance and failure_cases of this requirement: AI proposal"
+  acceptance:
+    - given: docs/design/architecture.yaml holding ARCH_A with a title, status
+        proposed_by_ai, satisfies [REQ_A], where REQ_A is a requirement, one acceptance
+        item and one failure case
+      when: the spec is loaded
+      then: ARCH_A parses as an arch, and origo validate reports no finding for it
+    - given: an approved ARCH_A that satisfies REQ_A, and REQ_A with status proposed_by_ai
+      when: origo validate runs
+      then: it reports no finding for ARCH_A
+  failure_cases:
+    - an arch without satisfies, or with an empty satisfies, gives a schema finding that
+      names satisfies
+    - an arch with part_of, location or uses gives a schema finding that names the
+      attribute
+    - an arch with criticality or implemented_by gives a schema finding that names the
+      attribute
+- id: REQ_DESIGN_OBJECTS
+  type: req
+  title: A design unit is part of exactly one component
+  description: >-
+    A design object, a design unit, is a cohesive piece of one component's code that an
+    agent can implement in one task: a module or a few related functions, not one function.
+    That size is guidance for authors and reviewers; origo does not check it. Code that
+    several components share is a component of its own, and its design units are part of
+    it. A design unit requires id, type, title, status and part_of, the one component it
+    belongs to (REQ_DESIGN_LINKS). It may have description, source, and acceptance and
+    failure_cases, the criteria that tests of the unit check. Its ID has the prefix DESIGN
+    (REQ_ID_FORMAT). A design unit links to no requirement: it serves the requirements of
+    its component, and tree and context reach it through its component (REQ_QUERY_TREE,
+    REQ_QUERY_CONTEXT). A design unit names no code: code will point to the design unit it
+    implements (OQ_DESIGN_LAYER), so a design unit has no implemented_by. The status values
+    and the value rules are those of REQ_OBJECT_TYPES.
+  parent: STORY_RECORD_DESIGN
+  criticality: high
+  status: approved
+  implemented_by: [src/origo/model.py]
+  source: "Marcin, 2026-12-11, M1 brainstorm, for the design type; Marcin, 2026-12-11,
+    record-design review gate, for no satisfies and for acceptance and failure_cases on a
+    design unit (OQ_RECORD_DESIGN_EDGE_CASES); the other attributes, the unit-size and
+    shared-code guidance, and the acceptance and failure_cases of this requirement: AI
+    proposal"
+  acceptance:
+    - given: docs/design/ARCH_A.yaml holding DESIGN_A with a title, status proposed_by_ai,
+        part_of ARCH_A, where ARCH_A is a component, one acceptance item and one failure
+        case
+      when: the spec is loaded
+      then: DESIGN_A parses as a design, and origo validate reports no finding for it
+  failure_cases:
+    - a design whose part_of is a list, even of one ID, gives one schema finding that
+      names part_of, and the other objects of its file still load
+    - a design whose part_of is ARCH_A, ARCH_B without brackets gives one schema finding,
+      because the value is not one ID
+    - a design without part_of gives a schema finding that names part_of
+    - a design with satisfies, implemented_by or criticality gives a schema finding that
+      names the attribute
+- id: REQ_DESIGN_LINKS
+  type: req
+  title: satisfies links components to requirements, and part_of links design units to
+    components
+  description: |-
+    The link table of REQ_LINK_TYPES, defined once in the model, has two rows for the
+    design layer:
+
+    | Field | Source types | Targets | Cardinality | Incoming title |
+    |---|---|---|---|---|
+    | satisfies | arch | req | 1..n | satisfied_by |
+    | part_of | design | arch | exactly one ID, never a list | units |
+
+    A component satisfies requirements, never a story directly, and a design unit reaches
+    requirements only through its component. The name satisfies, removed together with
+    the feature type (OQ_GOAL_LAYER), is reused here for a new link. Authored test objects
+    keep their targets, req and story; how test code links to components and design units
+    waits for OQ_TEST_LINKING. Everything REQ_LINK_TYPES says about the table holds for
+    both rows, and that each target exists and has an allowed type is checked by
+    REQ_RULE_LINK_TARGETS.
+  parent: STORY_RECORD_DESIGN
+  criticality: high
+  status: approved
+  implemented_by: [src/origo/model.py]
+  source: "Marcin, 2026-12-11, M1 brainstorm, for components and design units linked to
+    requirements and to each other; Marcin, 2026-12-11, record-design review gate, for no
+    satisfies on design units (OQ_RECORD_DESIGN_EDGE_CASES); the field names, targets,
+    cardinalities, incoming titles, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: the model's link table
+      when: its rows for satisfies and part_of are read
+      then: satisfies has the source arch, the target req and the incoming title
+        satisfied_by, and part_of has the source design, the target arch, exactly one ID
+        and the incoming title units
+    - given: ARCH_A with satisfies set to the one requirement ID REQ_A instead of a list
+      when: the spec is loaded
+      then: ARCH_A is accepted and its satisfies holds REQ_A
+  failure_cases:
+    - an arch whose satisfies names a story gives a link-target error saying satisfies
+      must target req
+    - a design whose part_of names a requirement gives a link-target error saying part_of
+      must target arch
+    - a design whose part_of names a missing ID gives a link-target error
+    - a test whose verifies names a component gives a link-target error saying verifies
+      must target req or story
+- id: REQ_DESIGN_DIRECTORY
+  type: req
+  title: Components and design units live in docs/design/ under the project root
+  description: >-
+    Components and design units live in the project's design directory, docs/design/
+    under the project root, which is the parent of SPEC_DIR (REQ_VALIDATE_CLI). The path is
+    fixed, and project.yaml has no key for it. docs/design/architecture.yaml holds the
+    components. A design file is a file directly in docs/design/ whose name is an ID with
+    the prefix ARCH followed by .yaml, such as docs/design/ARCH_A.yaml, and it holds the
+    design units of that component (REQ_RULE_DESIGN_PLACEMENT), also when no such
+    component exists. architecture.yaml and the design files are the listed files of the
+    design directory: YAML lists of objects, like a story file, listed object files for
+    REQ_LOAD_ERRORS_AS_FINDINGS and spec YAML for REQ_STRICT_FIELDS. Its other files are
+    judged by REQ_DESIGN_UNLISTED_FILES. When docs/design/ is missing, the spec has no
+    components and no design units, and that gives no finding. When docs/design exists but
+    is not a directory, a broken link included, the spec has none either, and it gives one
+    unexpected-file warning that names docs/design. Every command that takes SPEC_DIR,
+    which is origo validate, show, tree, context, list and compile, reads the design
+    directory together with the spec: its objects are part of the spec for every rule,
+    query and export, and the paths in its findings are relative to the project root, such
+    as docs/design/architecture.yaml. When the design directory lies inside SPEC_DIR, as it
+    does for the SPEC_DIR docs, it is read once, as the design directory, and not as part
+    of the spec directory (REQ_SPEC_LAYOUT).
+  parent: STORY_RECORD_DESIGN
+  criticality: high
+  status: approved
+  implemented_by: [src/origo/store.py]
+  source: "Marcin, 2026-12-11, record-design plan amendment, for docs/design/ under the
+    project root, the fixed path without a project.yaml key, no directory meaning no
+    objects, and every command that takes SPEC_DIR reading it; the rest: AI proposal"
+  acceptance:
+    - given: a project whose spec/stories/STORY_A.yaml holds REQ_A, whose
+        docs/design/architecture.yaml holds ARCH_A, which satisfies REQ_A, and whose
+        docs/design/ARCH_A.yaml holds DESIGN_A, which is part of ARCH_A
+      when: origo validate spec runs from the project root, and again from another
+        directory with the absolute path of spec
+      then: both runs report no finding, and origo list --type design with that SPEC_DIR
+        prints the line of DESIGN_A
+  failure_cases:
+    - a project without docs/design/ loads with no component, no design unit and no
+      finding
+    - a regular file docs/design, or a docs/design that is a broken link, gives one
+      unexpected-file warning that names docs/design, and the spec has no component
+    - a docs/design/architecture.yaml that does not parse gives one yaml-syntax error at
+      docs/design/architecture.yaml and adds no component
+    - a docs/design/architecture.yaml whose top level is a mapping gives a file-shape
+      error and adds no component
+    - the SPEC_DIR . given in a directory that holds project.yaml makes its parent the
+      project root, so the parent's docs/design/ is read, and the directory's own
+      docs/design/ is a subdirectory of the spec directory, whose typed files give
+      file-placement errors (REQ_SPEC_LAYOUT)
+    - the SPEC_DIR <root>/docs, which holds design/architecture.yaml, reads that file once,
+      as the design directory's, and gives no duplicate-id, file-placement or
+      unexpected-file finding for it
+- id: REQ_DESIGN_LOAD_ORDER
+  type: req
+  title: The design directory loads in a fixed order between the listed and the unlisted
+    spec files
+  description: >-
+    The loader reads the listed files of the spec directory in the order of
+    REQ_SPEC_LAYOUT, then docs/design/architecture.yaml and the design files sorted by
+    name, then the unlisted YAML files of the spec directory sorted by path by code point,
+    and then the unlisted YAML files of the design directory (REQ_DESIGN_UNLISTED_FILES)
+    sorted by path by code point. Within a file, objects load in the order they appear.
+    REQ_RULE_UNIQUE_IDS counts occurrences in this order, so an object in a listed file
+    comes before a copy of it in an unlisted file.
+  parent: STORY_RECORD_DESIGN
+  criticality: medium
+  status: approved
+  implemented_by: [src/origo/store.py]
+  source: "Marcin, 2026-12-11, record-design plan amendment, for reading docs/design/ with
+    the spec; the order, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A in docs/design/architecture.yaml and a second ARCH_A in
+        spec/stories/STORY_A.yaml
+      when: origo validate runs
+      then: the duplicate-id error is at the line in docs/design/architecture.yaml and
+        names the line in spec/stories/STORY_A.yaml as the first
+    - given: DESIGN_X in both docs/design/ARCH_A.yaml and docs/design/ARCH_B.yaml
+      when: origo validate runs
+      then: the duplicate-id error is in docs/design/ARCH_B.yaml and names
+        docs/design/ARCH_A.yaml as the first
+  failure_cases:
+    - an ID used in the typed unlisted file spec/drafts/x.yaml and in
+      docs/design/architecture.yaml gives its duplicate-id error in spec/drafts/x.yaml
+- id: REQ_RULE_DESIGN_PLACEMENT
+  type: req
+  title: Components and design units sit in their files in docs/design/
+  description: |-
+    A component sits in docs/design/architecture.yaml, and a design unit in the design file
+    of the component its part_of names, docs/design/<that ID>.yaml. These files hold no
+    other type: a requirement, test or open question about a component sits where
+    REQ_RULE_FILE_PLACEMENT places it, in a story file or questions.yaml. An object in the
+    wrong file gives one file-placement error at its own line that names its home; a typed
+    unlisted file gives one error for the file instead (REQ_RULE_FILE_PLACEMENT). The homes
+    are:
+
+    - for a component, docs/design/architecture.yaml;
+    - for a design unit whose part_of names a component, loaded or left out
+      (REQ_LOAD_ERRORS_AS_FINDINGS), docs/design/<that ID>.yaml;
+    - for a design unit outside architecture.yaml and the design files whose part_of names
+      no component, or did not parse as an ID, docs/design/;
+    - for an object of another type in architecture.yaml or a design file, its home per
+      REQ_RULE_FILE_PLACEMENT.
+
+    A design unit in architecture.yaml or a design file whose part_of names a missing ID or
+    an ID of another type gives no file-placement finding; its link-target finding stands
+    alone. Neither does one left out for a finding whose part_of did not parse as an ID. A
+    design file that holds no design unit gives one file-placement error for the file,
+    unless it has no items because of its encoding, yaml-syntax or top-level file-shape
+    finding, which then stands alone. Every home is named by its path from the project
+    root, as REQ_RULE_FILE_PLACEMENT names it.
+  parent: STORY_RECORD_DESIGN
+  criticality: high
+  status: approved
+  implemented_by: [src/origo/rules/structure.py, src/origo/store.py]
+  source: "Marcin, 2026-12-11, record-design plan amendment, for
+    docs/design/architecture.yaml and docs/design/<ARCH id>.yaml; Marcin, 2026-12-11,
+    record-design review gate, for homes named from the project root
+    (OQ_RECORD_DESIGN_EDGE_CASES); that these files hold no open questions, the homes named,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: the component ARCH_A placed in spec/stories/STORY_A.yaml
+      when: origo validate runs
+      then: a file-placement error at ARCH_A's line says it belongs in
+        docs/design/architecture.yaml
+    - given: docs/design/ARCH_A.yaml holding a design unit whose part_of is ARCH_B, a
+        component in docs/design/architecture.yaml
+      when: origo validate runs
+      then: exactly one file-placement error, at the design unit's line, names
+        docs/design/ARCH_B.yaml
+  failure_cases:
+    - a design unit in docs/design/ARCH_A.yaml whose part_of names a missing ID, or a
+      requirement, gives only its link-target error
+    - a design unit in spec/stories/STORY_A.yaml whose part_of names a missing ID gives its
+      link-target error and a file-placement error that names docs/design/
+    - a design unit in docs/design/architecture.yaml whose part_of is the component ARCH_A
+      gives a file-placement error that names docs/design/ARCH_A.yaml
+    - an open question in docs/design/ARCH_A.yaml gives a file-placement error that names
+      spec/questions.yaml
+    - a requirement in docs/design/architecture.yaml gives a file-placement error that
+      names the story file its parent chain reaches
+    - an empty docs/design/ARCH_A.yaml gives one file-placement error for the file
+    - a docs/design/ARCH_A.yaml that does not parse gives its yaml-syntax error and no
+      file-placement error
+    - a docs/design/ARCH_A.yaml whose top level is one design unit written as a mapping
+      gives its file-shape error and no file-placement error
+    - a design unit with status done in docs/design/ARCH_A.yaml whose part_of is the
+      component ARCH_B gives its schema finding and a file-placement error that names
+      docs/design/ARCH_B.yaml
+    - origo validate /tmp/x/spec, run from another directory, reports a component in
+      spec/roles.yaml with a message that names docs/design/architecture.yaml and holds no
+      .. segment
+- id: REQ_DESIGN_UNLISTED_FILES
+  type: req
+  title: Other files in docs/design/ are judged as other files in the spec directory are
+  description: >-
+    In the design directory, architecture.yaml and the design files are listed
+    (REQ_DESIGN_DIRECTORY). Files and directories whose name starts with a dot are ignored
+    at any depth, and so are non-YAML files, such as diagrams or Markdown notes. Every
+    other YAML file in docs/design/, at any depth, is unlisted and is judged as an unlisted
+    file in the spec directory is (REQ_SPEC_LAYOUT, REQ_RULE_FILE_PLACEMENT): one directly
+    in docs/design/ as one directly in the spec directory, and one in a subdirectory, such
+    as docs/design/old/, as one in a subdirectory of the spec directory, where only the
+    topmost subdirectory under docs/design/ is judged.
+  parent: STORY_RECORD_DESIGN
+  criticality: medium
+  status: approved
+  implemented_by: [src/origo/store.py]
+  source: "Marcin, 2026-12-11, record-design plan amendment, for docs/design/ as the home
+    of the design files; the rules for other files, acceptance and failure_cases: AI
+    proposal"
+  acceptance:
+    - given: a subdirectory docs/design/old/ that holds only an untyped notes.yaml
+      when: origo validate runs
+      then: exactly one unexpected-file warning names docs/design/old
+  failure_cases:
+    - docs/design/notes.yaml that holds only untyped items gives one unexpected-file
+      warning that names it, and no file-placement error
+    - docs/design/ARCH_A.yml that holds a design unit whose part_of is ARCH_A gives one
+      file-placement error for the file, which names docs/design/ARCH_A.yaml
+    - docs/design/arch_a.yaml that holds a design unit whose part_of is ARCH_A is not a
+      design file and gives one file-placement error for the file, which names
+      docs/design/ARCH_A.yaml
+    - docs/design/old/architecture.yaml that holds a component gives one file-placement
+      error for the file, which names docs/design/architecture.yaml, and no warning
+    - docs/design/README.md and docs/design/.draft.yaml are ignored and give no finding
+    - docs/design/old/notes.yaml that does not parse gives a yaml-syntax error
+- id: REQ_COMPILE_DESIGN_NEEDS
+  type: req
+  title: The site links requirements, components and design units both ways
+  description: >-
+    origo compile gives each component a need of type arch and each design unit a need of
+    type design, with the need types and the satisfies and part_of links derived from the
+    model (REQ_SPHINX_CONFIG_FROM_MODEL), and writes these needs as REQ_COMPILE_NEEDS_JSON
+    writes every need, their acceptance items and failure cases in the body. On the built
+    site a requirement shows its components under satisfied_by, a component shows its
+    requirements under satisfies and its design units under units, and a design unit
+    shows its component under part_of.
+  parent: STORY_RECORD_DESIGN
+  criticality: medium
+  status: approved
+  implemented_by: [src/origo/needs_export.py, src/origo/sphinx_config.py]
+  source: "Marcin, 2026-12-11, M1 brainstorm, for arch and design on the Sphinx-Needs site
+    (like in V); Marcin, 2026-12-11, record-design review gate, for design units without
+    satisfies (OQ_RECORD_DESIGN_EDGE_CASES); the link display, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: REQ_A, ARCH_A that satisfies REQ_A, and DESIGN_A that is part of ARCH_A
+      when: the spec is compiled and built with sphinx-build -W
+      then: the build passes, needs.json holds ARCH_A with type arch and satisfies [REQ_A]
+        and DESIGN_A with type design and part_of [ARCH_A], and the HTML shows ARCH_A
+        under satisfied_by at REQ_A, REQ_A under satisfies and DESIGN_A under units, both
+        at ARCH_A, and ARCH_A under part_of at DESIGN_A
+  failure_cases:
+    - a spec with a component whose satisfies names a missing requirement writes no
+      project and exits with 1 (REQ_COMPILE_PROJECT)

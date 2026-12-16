@@ -146,8 +146,9 @@
   acceptance:
     - given: the model
       when: needs_config() is called
-      then: its need types are the model's seven types with their ID prefixes, its links
-        are the six link fields with the incoming titles of REQ_LINK_TYPES, its statuses
+      then: its need types are the model's nine types with their ID prefixes, its links
+        are the eight ID link fields with the incoming titles of REQ_LINK_TYPES and
+        REQ_DESIGN_LINKS, its statuses
         are every value of Status and QuestionStatus, its ID regex is ID_PATTERN, and its
         options are exactly the seven named, with implemented_by an array of strings
   failure_cases:

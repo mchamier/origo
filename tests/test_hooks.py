@@ -13,7 +13,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from support.specs import MINIMAL, REPO, req, story
+from support.specs import MINIMAL, REPO, arch, design, req, story
 
 HOOK = REPO / ".claude/hooks/validate_spec.py"
 BAD_ROLES = {**MINIMAL, "roles.yaml": "id: X\n"}
@@ -182,3 +182,80 @@ def test_shell_deletion_reaches_the_agent(make_spec):
     result = run_hook(bash("PostToolUse", use_id), spec_dir.parent)
     assert result.returncode == 2
     assert "error [link-target] REQ_B: parent 'STORY_B' does not exist" in result.stderr
+
+
+DESIGN_FILES = {
+    **MINIMAL,
+    "../docs/design/architecture.yaml": arch("ARCH_A", "[REQ_A]"),
+    "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A"),
+}
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+def test_edit_of_a_design_file_reaches_the_agent(make_spec):
+    spec_dir = make_spec(
+        {**DESIGN_FILES, "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_Z")}
+    )
+    result = run_hook(edit(spec_dir.parent / "docs/design/ARCH_A.yaml"), spec_dir.parent)
+    assert result.returncode == 2
+    assert "docs/design/ARCH_A.yaml:1: error [link-target] DESIGN_A" in result.stderr
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+def test_shell_change_in_the_design_directory_is_validated(make_spec):
+    spec_dir = make_spec(DESIGN_FILES)
+    use_id = str(uuid4())
+    run_hook(bash("PreToolUse", use_id), spec_dir.parent)
+    (spec_dir.parent / "docs/design/architecture.yaml").write_text("- id: [x\n", encoding="utf-8")
+    result = run_hook(bash("PostToolUse", use_id), spec_dir.parent)
+    assert result.returncode == 2 and "error [yaml-syntax]" in result.stderr
+    assert "docs/design/architecture.yaml" in result.stderr
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+def test_file_tool_beside_the_design_directory_runs_nothing(make_spec):
+    spec_dir = make_spec({**DESIGN_FILES, "../docs/notes.md": "x\n"})
+    (spec_dir / "roles.yaml").write_text("id: X\n", encoding="utf-8")  # an error to find
+    result = run_hook(edit(spec_dir.parent / "docs/notes.md"), spec_dir.parent)
+    assert (result.returncode, result.stderr) == (0, "")
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+@pytest.mark.parametrize("changed", ["spec/docs/design/x.yaml", "docs/design/x.yaml"])
+def test_spec_and_design_files_never_share_a_key(make_spec, changed):
+    files = {
+        **DESIGN_FILES,
+        "docs/design/x.yaml": "- note: a\n",
+        "../docs/design/x.yaml": "- note: b\n",
+    }
+    spec_dir = make_spec(files)
+    hook = load_hook()
+    before = hook.fingerprint(spec_dir)
+    (spec_dir.parent / changed).write_text("- note: changed\n", encoding="utf-8")
+    assert hook.fingerprint(spec_dir) != before
+    assert (
+        len(before)
+        == len(set(before))
+        == len(list(spec_dir.rglob("*.*")))
+        + len(list((spec_dir.parent / "docs/design").glob("*.*")))
+    )
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+def test_shell_deletion_in_the_design_directory_runs_the_validation(make_spec):
+    spec_dir = make_spec(DESIGN_FILES)
+    use_id = str(uuid4())
+    run_hook(bash("PreToolUse", use_id), spec_dir.parent)
+    (spec_dir.parent / "docs/design/architecture.yaml").unlink()
+    result = run_hook(bash("PostToolUse", use_id), spec_dir.parent)
+    assert result.returncode == 2
+    assert "error [link-target] DESIGN_A: part_of 'ARCH_A' does not exist" in result.stderr
+
+
+@pytest.mark.verifies("REQ_VALIDATE_ON_EDIT")
+def test_shell_command_changing_nothing_with_a_design_directory_runs_nothing(make_spec):
+    spec_dir = make_spec({**DESIGN_FILES, "roles.yaml": "id: X\n"})
+    use_id = str(uuid4())
+    run_hook(bash("PreToolUse", use_id), spec_dir.parent)
+    result = run_hook(bash("PostToolUse", use_id), spec_dir.parent)
+    assert (result.returncode, result.stderr) == (0, "")

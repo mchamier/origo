@@ -1,4 +1,4 @@
-"""Validate the spec after every agent change under spec/ (stdlib only).
+"""Validate the spec after every agent change under spec/ or docs/design/ (stdlib only).
 
 One script for three events: PreToolUse (Bash) saves a fingerprint of the spec directory,
 PostToolUse and PostToolUseFailure (Bash) compare against it, and PostToolUse of a file tool
@@ -26,15 +26,27 @@ FAILED = "origo validate did not complete: "
 MAX_AGE = 24 * 3600
 
 
-def fingerprint(spec_dir: Path) -> dict[str, str]:
-    """Map the relative POSIX path of every file under spec_dir to its SHA-256 digest."""
-    if not spec_dir.is_dir():
+def _design_dir(spec_dir: Path) -> Path:
+    """docs/design/ under the project root, which the validator reads with the spec."""
+    return spec_dir.parent / "docs" / "design"
+
+
+def _digests(directory: Path, prefix: str) -> dict[str, str]:
+    if not directory.is_dir():
         return {}
     return {
-        path.relative_to(spec_dir).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in sorted(spec_dir.rglob("*"))
+        prefix + path.relative_to(directory).as_posix(): hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+        for path in sorted(directory.rglob("*"))
         if path.is_file()
     }
+
+
+def fingerprint(spec_dir: Path) -> dict[str, str]:
+    """Map the POSIX path of every file under spec_dir, and of every file under docs/design/
+    (keyed ../docs/design/<rel>, which no file under spec_dir can have), to its SHA-256 digest."""
+    return {**_digests(spec_dir, ""), **_digests(_design_dir(spec_dir), "../docs/design/")}
 
 
 def command(spec_dir: Path) -> list[str]:
@@ -102,7 +114,7 @@ def _file_in_spec(payload: dict[str, Any], spec_dir: Path) -> bool:
     if not raw:
         return False
     path = (Path(payload.get("cwd") or ".") / raw).resolve()
-    return path == spec_dir or spec_dir in path.parents
+    return any(d == path or d in path.parents for d in (spec_dir, _design_dir(spec_dir).resolve()))
 
 
 def _should_validate(payload: dict[str, Any], spec_dir: Path) -> bool:

@@ -32,8 +32,8 @@
   description: "`origo show ID [SPEC_DIR]` prints the object with that ID as one YAML
     mapping in the model's field order, `source` included. Only fields that are set are
     printed. The list-valued fields of the link table, `implemented_by` included, always
-    print as lists, also when the file holds a single scalar, and `parent` prints as one
-    ID. A vision section prints the keys `id`,
+    print as lists, also when the file holds a single scalar, and `parent` and `part_of`
+    print as one ID. A vision section prints the keys `id`,
     `type: vision`, `kind`, `status`, `source` when set, `title` and `body`, in that order.
     SPEC_DIR defaults to `spec`, as for `origo validate`."
   parent: STORY_QUERY_SPEC
@@ -53,6 +53,9 @@
     - given: "STORY_A written with `actor: ROLE_A` and no `uses_screen`"
       when: "`origo show STORY_A` runs"
       then: "the mapping has `actor: [ROLE_A]` as a list and no `uses_screen` key"
+    - given: "DESIGN_A written with `part_of: ARCH_A`"
+      when: "`origo show DESIGN_A` runs"
+      then: "the mapping has `part_of: ARCH_A` as one ID, not as a list"
 - id: REQ_QUERY_TREE
   type: req
   title: origo tree prints the links around one object
@@ -61,16 +64,23 @@
     test, level 0 holds the outcome sections the story cites, in their `vision.md` order,
     and then the story itself; the sections are what the story cites, not its parents. The
     story's tests come one level under the story, then its requirements. Under each
-    requirement come first its tests, then its child requirements, each one level deeper.
-    Tests and requirements at one place are in ID order (REQ_QUERY_LIST). A test that
-    verifies several objects appears under each of them, and every line of the given ID
-    ends with ` *`. The tests are the test objects in the spec; tests linked by pytest
-    markers wait for OQ_TEST_LINKING. For a vision section, the section is at level 0 and
-    the stories that cite it are one level under it, in ID order, each with its tests and
-    requirements as above. For any other type, the object is at level 0, and the objects
-    it links to or that link to it are one level under it, in ID order."
+    requirement, one level deeper, come first its tests, then the components that satisfy
+    it, each followed by its design units one level deeper still, then its child
+    requirements. Tests, components, design units and requirements at one place are in ID
+    order (REQ_QUERY_LIST). A test that verifies several objects appears under each of
+    them, and so does a component that satisfies several requirements, with its design
+    units; every line of the given ID ends with ` *`. The tests are the test objects in
+    the spec; tests linked by pytest markers wait for OQ_TEST_LINKING. For a component, the
+    output is the tree of each story that the requirements it satisfies reach, in ID
+    order, and for a design unit it is the output for its component. For a vision section,
+    the section is at level 0 and the stories that cite it are one level under it, in ID
+    order, each with its tests, requirements, components and design units as above. For any
+    other type, the object is at level 0, and the objects it links to or that link to it
+    are one level under it, in ID order."
   parent: STORY_QUERY_SPEC
   status: approved
+  source: "units under every requirement their component satisfies: Marcin, 2026-12-11,
+    record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); the rest: AI proposal"
   implemented_by: [src/origo/query.py, src/origo/cli.py]
   acceptance:
     - given: "VISION_X (outcome, proposed_by_ai, heading Outcome X); STORY_A
@@ -100,6 +110,19 @@
       when: "`origo tree OQ_A` runs"
       then: "stdout is exactly the two lines `OQ_A (open_question, open) Question A *` and
         `  REQ_A (req, proposed_by_ai) Req A`"
+    - given: "the first spec plus ARCH_A (proposed_by_ai, title Comp A) satisfying REQ_A
+        and REQ_C, and DESIGN_A (proposed_by_ai, title Unit A) part of ARCH_A"
+      when: "`origo tree DESIGN_A` runs"
+      then: "stdout is exactly the nine lines
+        `VISION_X (vision, proposed_by_ai) Outcome X`,
+        `STORY_A (story, proposed_by_ai) Story A`,
+        `  REQ_A (req, proposed_by_ai) Req A`,
+        `    ARCH_A (arch, proposed_by_ai) Comp A`,
+        `      DESIGN_A (design, proposed_by_ai) Unit A *`,
+        `    REQ_B (req, proposed_by_ai) Req B`,
+        `  REQ_C (req, proposed_by_ai) Req C`,
+        `    ARCH_A (arch, proposed_by_ai) Comp A` and
+        `      DESIGN_A (design, proposed_by_ai) Unit A *`"
 - id: REQ_QUERY_CONTEXT
   type: req
   title: origo context prints a story's slice in a stable order
@@ -107,13 +130,17 @@
     mapping that `origo show` prints (REQ_QUERY_SHOW). The items come in this order: the
     outcome sections the story cites, in their `vision.md` order; the story; the roles in
     its `actor` and the screens in its `uses_screen`, in ID order; every requirement whose
-    parent chain reaches the story, in ID order; the test objects in the spec that verify
-    the story or any of those requirements, in ID order; and every open question, open or
+    parent chain reaches the story, in ID order; the components whose `satisfies` names
+    any of those requirements, in ID order; the design units whose `part_of` names one of
+    those components, in ID order; the test objects in the spec that verify the story or
+    any of those requirements, in ID order; and every open question, open or
     resolved, whose `affects` names any item listed before the questions, sections
     included, in ID order. ID order is defined in REQ_QUERY_LIST. Tests linked by pytest
     markers wait for OQ_TEST_LINKING. The same spec gives byte-identical output."
   parent: STORY_QUERY_SPEC
   status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, for the components and design units in a
+    story's context; the rest: AI proposal"
   implemented_by: [src/origo/query.py, src/origo/cli.py]
   acceptance:
     - given: STORY_A citing VISION_X, REQ_A under it, REQ_B under REQ_A, TEST_A verifying
@@ -122,6 +149,12 @@
       when: "`origo context STORY_A` runs twice"
       then: both outputs are byte-identical and list exactly VISION_X, STORY_A, REQ_A,
         REQ_B, TEST_A, TEST_S, OQ_A and OQ_C, in that order
+    - given: the same spec plus ARCH_A satisfying REQ_B, DESIGN_A part of ARCH_A, ARCH_B
+        satisfying only a requirement of another story, DESIGN_B part of ARCH_B, and OQ_D
+        affecting DESIGN_A
+      when: "`origo context STORY_A` runs"
+      then: it lists exactly VISION_X, STORY_A, REQ_A, REQ_B, ARCH_A, DESIGN_A, TEST_A,
+        TEST_S, OQ_A, OQ_C and OQ_D, in that order
   failure_cases:
     - an ID of another type than story (REQ_QUERY_ERRORS)
 - id: REQ_QUERY_LIST
@@ -155,10 +188,19 @@
     print, or it is a file-level finding (`yaml-syntax`, `file-shape`, or `encoding`) on a
     file that holds such an object or the requested ID. A file holds an ID when it is the
     home that the ID's type gives without loading (`vision.md` for a section, `roles.yaml`
-    for a role, `screens.yaml` for a screen, `stories/<ID>.yaml` for a story), or when a
+    for a role, `screens.yaml` for a screen, `stories/<ID>.yaml` for a story, each in the
+    spec directory, and `docs/design/architecture.yaml` under the project root for a
+    component), or when a
     left-out item in it parsed as a mapping with that `id`, as spec/CLAUDE.md counts it for
-    duplicate IDs. Blocking is checked before the ID is looked up, so a requested object
-    whose file failed to load gives its blocking findings, not `unknown ID`. A blocked
+    duplicate IDs. A command that prints a requirement together with the components that
+    satisfy it, as `tree` and `context` do, counts `docs/design/architecture.yaml` as
+    holding those components, and one that prints a component together with its design
+    units counts the component's design file, `docs/design/<component ID>.yaml`, as
+    holding them. A left-out component whose `satisfies`, or a left-out design unit whose
+    `part_of`, parsed as IDs counts as an object the command would print when a loaded one
+    with the same links would be printed. Blocking is checked before the ID is looked up,
+    so a requested object whose file failed to load gives its blocking findings, not
+    `unknown ID`. A blocked
     command prints the blocking findings to stderr, in the line format of `origo validate`,
     prints nothing to stdout, and exits with status 1. Other errors do not block: the
     command prints its output, writes the one line `<n> error(s) elsewhere; run origo
@@ -206,3 +248,17 @@
     - "`origo list --status nonsense` exits with status 2 and prints the usage"
     - "`origo list --affects REQ_Z` on a spec without REQ_Z prints `unknown ID: REQ_Z` and
       exits with status 1"
+    - "`origo tree REQ_A` when docs/design/architecture.yaml does not parse prints that
+      file's yaml-syntax finding to stderr, nothing to stdout, and exits with status 1"
+    - "`origo show REQ_A` when docs/design/architecture.yaml does not parse prints the
+      mapping of REQ_A, writes `1 error(s) elsewhere; run origo validate` to stderr, and
+      exits with status 0"
+    - "`origo context STORY_A` when the design file of a component in its slice does not
+      parse prints that file's yaml-syntax finding to stderr, nothing to stdout, and exits
+      with status 1"
+    - "`origo context STORY_A` when a component whose satisfies names a requirement of the
+      slice is left out for a schema finding prints that finding to stderr and exits with
+      status 1"
+    - "`origo show DESIGN_A` when the design file that would hold DESIGN_A does not parse prints
+      `unknown ID: DESIGN_A`, as for a requirement, because a design unit's file is not known
+      without loading (OQ_QUERY_ERRORS_GAPS)"

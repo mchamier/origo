@@ -20,7 +20,7 @@ def test_needs_config_derives_from_model():
     assert set(config) == {"needs_types", "needs_links", "needs_fields", "needs_id_regex"}
     pairs = {(t["directive"], t["prefix"]) for t in config["needs_types"]}
     assert pairs == {(t.value, ID_PREFIX[t] + "_") for t in ObjectType}
-    assert len(pairs) == 7
+    assert len(pairs) == 9
     assert config["needs_links"] == {
         "parent": {"outgoing": "parent", "incoming": "children"},
         "actor": {"outgoing": "actor", "incoming": "actor_of"},
@@ -28,6 +28,8 @@ def test_needs_config_derives_from_model():
         "verifies": {"outgoing": "verifies", "incoming": "verified_by"},
         "affects": {"outgoing": "affects", "incoming": "affected_by"},
         "vision": {"outgoing": "vision", "incoming": "realized_by"},
+        "satisfies": {"outgoing": "satisfies", "incoming": "satisfied_by"},
+        "part_of": {"outgoing": "part_of", "incoming": "units"},
     }
     assert "implemented_by" not in config["needs_links"]
     fields = dict(config["needs_fields"])

@@ -1,4 +1,4 @@
-"""A spec with one object of each type, and helpers to build and read its Sphinx site."""
+"""A spec with one object of each type and its design layer; helpers to build and read its site."""
 
 import html
 import re
@@ -90,6 +90,38 @@ BROWSE: dict[str, str] = {
     "questions.yaml": QUESTIONS,
 }
 
+ARCHITECTURE = """\
+- id: ARCH_BOOKING
+  type: arch
+  title: Booking service
+  status: approved
+  satisfies: [REQ_NO_DOUBLE_BOOKING]
+  acceptance:
+    - given: a slot already booked
+      when: the service checks a second booking of it
+      then: the service refuses the second booking
+  failure_cases:
+    - a calendar that cannot be reached blocks every new booking
+"""
+
+UNITS = """\
+- id: DESIGN_CALENDAR_SYNC
+  type: design
+  title: Calendar sync
+  status: approved
+  part_of: ARCH_BOOKING
+- id: DESIGN_SLOT_CHECK
+  type: design
+  title: Slot check
+  status: approved
+  part_of: ARCH_BOOKING
+"""
+
+BROWSE_DESIGN: dict[str, str] = {
+    "docs/design/architecture.yaml": ARCHITECTURE,
+    "docs/design/ARCH_BOOKING.yaml": UNITS,
+}
+
 MINIMAL_ACTOR = {
     **MINIMAL,
     "stories/STORY_A.yaml": MINIMAL["stories/STORY_A.yaml"].replace(
@@ -98,16 +130,20 @@ MINIMAL_ACTOR = {
 }
 
 HEADER = re.compile(
-    r"^(vision|role|story|screen|req|test|open_question): .+ "
-    r"(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9_]+$"
+    r"^(vision|role|story|screen|req|test|open_question|arch|design): .+ "
+    r"(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9_]+$"
 )
 
 
 def write_browse(root: Path) -> Path:
-    """Write BROWSE under root/spec, plus the two code files it cites; return the spec dir."""
+    """Write BROWSE under root/spec, BROWSE_DESIGN and the two cited code files under root.
+
+    Return the spec dir.
+    """
     spec_dir = root / "spec"
-    for name, text in BROWSE.items():
-        path = spec_dir / name
+    files = {**{f"spec/{name}": text for name, text in BROWSE.items()}, **BROWSE_DESIGN}
+    for name, text in files.items():
+        path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     for code in ("src/booking.py", "src/calendar.py"):

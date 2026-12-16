@@ -237,7 +237,9 @@ id: VISION_AGENTS_ASSIST
 kind: outcome
 status: approved
 source: "Marcin, 2026-11-09, goals-layer brainstorm; Marcin, 2026-11-10, vision-document
-  brainstorm; second success measure: AI proposal"
+  brainstorm; second success measure: AI proposal; the design-layer sentence: Marcin,
+  2026-12-11, M1 brainstorm (OQ_DESIGN_LAYER) and record-design review gate
+  (OQ_RECORD_DESIGN_EDGE_CASES), its wording: AI proposal"
 -->
 AI agents work alongside people at every step. They help:
 
@@ -246,8 +248,9 @@ AI agents work alongside people at every step. They help:
 - refine the stories into requirements
 - carry the work on into architecture and design, and finally into code
 
-Agents propose; people decide and approve. How architecture and design are captured between
-the spec and the code is still open (OQ_DESIGN_LAYER).
+Agents propose; people decide and approve. Between the requirements and the code,
+architecture and design are captured as components that satisfy the requirements and
+design units that are part of those components (OQ_DESIGN_LAYER).
 
 Success measures:
 - For each step (vision, stories, refinement, design, code) there is an agent or skill that

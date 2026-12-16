@@ -26,7 +26,7 @@ Give Marcin a readable approval gate for objects with status `proposed_by_ai`. O
 
 ## Workflow
 
-1. Validate with `uv run origo validate spec`; the validation hook also checks every agent change under `spec/`. If there are errors, stop and fix them with `origo-spec` first.
+1. Validate with `uv run origo validate spec`; the validation hook also checks every agent change under `spec/` or `docs/design/`. If there are errors, stop and fix them with `origo-spec` first.
 2. Collect the `proposed_by_ai` sections of `spec/vision.md` and objects, optionally limited by an argument (an ID, a section ID or a story ID). Collect sections first, then stories, then the rest.
 3. Check that every collected object has a review record that covers it now, at the object's tier (see the Review record step of `origo-review`; a record still at `pending` is missing; for tier 3, the record that the checks passed). Otherwise run `origo-review` now, have the AI-written text fixed through `origo-spec`, and bring Marcin the decisions it lists before you show the objects.
 4. Show the sections first, then the stories, then the rest, each with its open review findings and the decisions that need Marcin marked:

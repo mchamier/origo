@@ -1,7 +1,7 @@
 """Tests for the link and trace rules: link targets, parent cycles, implemented_by (Task 8)."""
 
 import pytest
-from support.specs import MINIMAL, req, section, story
+from support.specs import MINIMAL, arch, design, req, section, story
 
 from origo.findings import RULE_SEVERITY, Location
 from origo.rules import RULES
@@ -284,3 +284,36 @@ def test_unresolvable_implemented_by_is_a_finding(make_spec, value):
     assert found.object_id == "REQ_B"
     assert "cannot be resolved" in found.message
     assert any(f.severity.value == "error" for f in findings)
+
+
+TEST_VERIFIES_ARCH = (
+    "- id: TEST_A\n  type: test\n  title: T\n  status: approved\n  verifies: [ARCH_A]\n"
+)
+
+
+@pytest.mark.verifies("REQ_DESIGN_LINKS", "REQ_RULE_LINK_TARGETS")
+@pytest.mark.parametrize(
+    "extra, expected",
+    [
+        (arch("ARCH_A", "[STORY_A]"), ("ARCH_A", "satisfies must target req")),
+        (
+            arch("ARCH_A", "[REQ_A]") + design("DESIGN_A", "REQ_A"),
+            ("DESIGN_A", "part_of must target arch"),
+        ),
+        (design("DESIGN_A", "ARCH_Z"), ("DESIGN_A", "part_of 'ARCH_Z' does not exist")),
+        (
+            arch("ARCH_A", "[REQ_A]") + TEST_VERIFIES_ARCH,
+            ("TEST_A", "verifies must target story or req"),
+        ),
+    ],
+)
+def test_design_link_targets(make_spec, extra, expected):
+    _, findings = run(make_spec, {**MINIMAL, "stories/STORY_A.yaml": STORY_A + extra})
+    assert pairs(findings) == [expected]
+
+
+@pytest.mark.verifies("REQ_DESIGN_LINKS", "REQ_RULE_LINK_TARGETS")
+def test_valid_design_links_have_no_link_target_finding(make_spec):
+    extra = arch("ARCH_A", "[REQ_A]") + design("DESIGN_A", "ARCH_A")
+    _, findings = run(make_spec, {**MINIMAL, "stories/STORY_A.yaml": STORY_A + extra})
+    assert pairs(findings) == []

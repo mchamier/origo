@@ -12,22 +12,25 @@ origo's own spec: a Markdown vision plus YAML stories and requirements. The mode
 | `screens.yaml` | `screen` |
 | `questions.yaml` | `open_question` |
 | `stories/<story id>.yaml` | Exactly one `story` whose `id` equals the file stem. Also `req` objects whose `parent` chain reaches that story, `test` objects with at least one `verifies` target in the same file, and `open_question` objects. |
+| `docs/design/architecture.yaml` | `arch` objects (the components), under the project root, the parent of `spec/` (REQ_DESIGN_DIRECTORY) |
+| `docs/design/<ARCH id>.yaml` | `design` objects whose `part_of` is that component; the file name is an ID with the prefix `ARCH` |
 
 - Only `project.yaml` is required.
-- Load order: `project`, `vision.md`, `roles`, `screens`, `questions`, then `stories/*` sorted by name, then the unlisted YAML files sorted by path; within a file, objects load in the order they appear.
+- Load order (REQ_DESIGN_LOAD_ORDER): `project`, `vision.md`, `roles`, `screens`, `questions`, then `stories/*` sorted by name, then `docs/design/architecture.yaml` and the design files sorted by name, then the unlisted YAML files of `spec/` sorted by path, then those of `docs/design/`; within a file, objects load in the order they appear.
+- The design directory is `docs/design/` under the project root, a fixed path. Without it the spec has no components and no design units, and that is no finding; a regular file or a broken link there gives one `unexpected-file` warning. Every command that takes SPEC_DIR reads it, and its findings name paths from the project root. When it lies inside SPEC_DIR (SPEC_DIR `docs`), it is read once, as the design directory. Its other YAML files are unlisted and judged as those in `spec/` are, with `docs/design/` as the root and no `stories/` level (REQ_DESIGN_UNLISTED_FILES).
 - Object files are YAML lists of mappings; a listed object file whose top level is a mapping or a scalar is a `file-shape` error. A spec file that is not valid UTF-8, or cannot be opened (a broken link), is an `encoding` error that names the file, and the file counts for nothing.
 - Spec YAML is YAML 1.2, one document per file or block, with no directives, anchors, aliases, merge keys or tags. A file that does not parse gives one `yaml-syntax` error at the line where parsing stopped, and its forbidden features are not examined; a duplicate key is at its second occurrence. A file that parses but uses a forbidden feature gives it at the feature's first line.
-- A file with a `yaml-syntax` finding adds no objects. A list item that is not a mapping is a `file-shape` error, and the other items still load. A list item or block left out for any finding still counts under its ID for duplicate IDs, placement and link targets when it parsed as a mapping and its `id` matches the ID pattern, the items of a typed unlisted file included, so one typo gives one finding. For placement it counts under its declared type when that is one of the seven, else under the type its ID prefix names. A parent chain through a left-out req follows its `parent` when that parsed as an ID, and stops without a finding at one whose `parent` is not a valid ID (REQ_LOAD_ERRORS_AS_FINDINGS).
+- A file with a `yaml-syntax` finding adds no objects. A list item that is not a mapping is a `file-shape` error, and the other items still load. A list item or block left out for any finding still counts under its ID for duplicate IDs, placement and link targets when it parsed as a mapping and its `id` matches the ID pattern, the items of a typed unlisted file included, so one typo gives one finding. For placement it counts under its declared type when that is one of the nine, else under the type its ID prefix names. A parent chain through a left-out req follows its `parent` when that parsed as an ID, and stops without a finding at one whose `parent` is not a valid ID (REQ_LOAD_ERRORS_AS_FINDINGS).
 - Every non-YAML file except `vision.md`, such as this one, is ignored, and so is every file or directory whose name starts with a dot, at any depth.
 - Any other YAML file under `spec/`, at any depth, is unlisted if the table does not name it. An unlisted file that does not parse is a `yaml-syntax` error.
-- `file-placement` errors (REQ_RULE_FILE_PLACEMENT): an unlisted file whose top level is a mapping with a `type` key, or in which any list item is such a mapping (one error per file, naming the home of its first item that counts under one of the seven types (declared, else by ID prefix): `roles.yaml`, `screens.yaml`, `questions.yaml`, `stories/<id>.yaml` for a story, for a req the story file its `parent` chain reaches and for a test the one its first `verifies` target's chain reaches, when known, or else `stories/`; no home when no item has one of the seven types), a `.yml` file directly in `stories/`, a story file whose name is not its story's ID, and an object in a file the table does not assign it to. A req or test whose chain reaches no story (a missing target, a wrong-type target or a cycle) gives no `file-placement` finding; its `link-target` or `parent-cycle` finding stands alone.
+- `file-placement` errors (REQ_RULE_FILE_PLACEMENT): an unlisted file whose top level is a mapping with a `type` key, or in which any list item is such a mapping (one error per file, naming the home of its first item that counts under one of the nine types (declared, else by ID prefix): `spec/roles.yaml`, `spec/screens.yaml`, `spec/questions.yaml`, `spec/stories/<id>.yaml` for a story, for a req the story file its `parent` chain reaches and for a test the one its first `verifies` target's chain reaches, when known, or else `spec/stories/`; `docs/design/architecture.yaml` for an arch; `docs/design/<ARCH id>.yaml` for a design whose `part_of` names an arch, loaded or left out, else `docs/design/`; no home when no item has one of the nine types; every home is named from the project root, REQ_RULE_DESIGN_PLACEMENT), a `.yml` file directly in `stories/`, a story file whose name is not its story's ID, and an object in a file the table does not assign it to. A design file that holds no design unit is an error too; a design whose `part_of` names no arch gives no placement finding inside `architecture.yaml` or a design file, its `link-target` finding standing alone. A req or test whose chain reaches no story (a missing target, a wrong-type target or a cycle) gives no `file-placement` finding; its `link-target` or `parent-cycle` finding stands alone.
 - `unexpected-file` warnings: any other unlisted file directly in `spec/`, and a subdirectory other than `stories/`, `stories/old/` included, that holds no typed file at any depth. Only the topmost such directory is judged, over all depths below it: it gives one warning, naming it, and nothing inside it warns on its own. A story file that does not parse has no items and gives no `file-placement` finding for a missing story.
 
 ## IDs
 
-Pattern, matched by the whole ID: `^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9]+(_[A-Z0-9]+)*$`.
+Pattern, matched by the whole ID: `^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9]+(_[A-Z0-9]+)*$`.
 
-- The prefix is fixed per type: vision `VISION`, role `ROLE`, story `STORY`, screen `SCREEN`, req `REQ`, test `TEST`, open_question `OQ`.
+- The prefix is fixed per type: vision `VISION`, role `ROLE`, story `STORY`, screen `SCREEN`, req `REQ`, test `TEST`, open_question `OQ`, arch `ARCH`, design `DESIGN`.
 - origo uses semantic names.
 - IDs ending in `_EXAMPLE` are placeholders in documentation and are never real objects; this is a convention, not a model rule.
 
@@ -79,6 +82,8 @@ Success measures:
 | story | `id`, `type`, `title`, `status`, `vision` | `description`, `source`, `actor` (the "as a"), `want`, `so_that`, `significance`, `uses_screen`, `acceptance`, `failure_cases`, `implemented_by` |
 | req | `id`, `type`, `title`, `status`, `parent` | `description`, `source`, `criticality`, `acceptance`, `failure_cases`, `implemented_by` |
 | test | `id`, `type`, `title`, `status`, `verifies` | `description`, `source`, `criticality`, `acceptance`, `failure_cases`, `implemented_by` |
+| arch | `id`, `type`, `title`, `status`, `satisfies` | `description`, `source`, `acceptance`, `failure_cases` |
+| design | `id`, `type`, `title`, `status`, `part_of` | `description`, `source`, `acceptance`, `failure_cases` |
 | open_question | `id`, `type`, `title`, `status` | `description`, `source`, `resolution`, `alternatives`, `rationale`, `affects` |
 
 - `criticality` is `low`, `medium` or `high`; `significance` is `must`, `should` or `could`.
@@ -113,6 +118,8 @@ Success measures:
 | `uses_screen` | story | screen | 0..n | `used_by` |
 | `verifies` | test | req, story | 1..n | `verified_by` |
 | `affects` | open_question | any type, vision included | 0..n | `affected_by` |
+| `satisfies` | arch | req | 1..n | `satisfied_by` |
+| `part_of` | design | arch | exactly one ID, never a list | `units` |
 | `implemented_by` (code references, not ID links) | story, req, test | `path[::symbol]`, never a commit; where a path may point is REQ_RULE_IMPLEMENTED_BY_EXISTS | 0..n | none |
 
 List-valued fields in this table, `implemented_by` included, also accept a single scalar, and a null one counts as empty. Every ID in a link must match the ID pattern, so write `vision` as a flow list, `[A, B]`: without the brackets, `A, B` is one invalid ID.
@@ -152,6 +159,6 @@ List-valued fields in this table, `implemented_by` included, also accept a singl
 
 ## How to check
 
-Run `uv run origo validate spec`. The validation hook (REQ_VALIDATE_ON_EDIT) runs `origo validate` after every change you make under `spec/`, shell commands included, sends all its findings back to you when one is an error, and tells you when validation could not complete.
+Run `uv run origo validate spec`. The validation hook (REQ_VALIDATE_ON_EDIT) runs `origo validate` after every change you make under `spec/` or `docs/design/`, shell commands included, sends all its findings back to you when one is an error, and tells you when validation could not complete.
 
-Spec links: REQ_SPEC_LAYOUT, REQ_OBJECT_TYPES, REQ_ID_FORMAT, REQ_LINK_TYPES, REQ_STRICT_FIELDS, REQ_PROVENANCE, REQ_QUESTION_LIFECYCLE, REQ_VISION_SECTIONS, REQ_FINDING_FORMAT, REQ_RULE_FILE_PLACEMENT, REQ_LOAD_ERRORS_AS_FINDINGS, REQ_VALIDATE_CLI, REQ_VALIDATE_ON_EDIT
+Spec links: REQ_SPEC_LAYOUT, REQ_OBJECT_TYPES, REQ_ID_FORMAT, REQ_LINK_TYPES, REQ_STRICT_FIELDS, REQ_PROVENANCE, REQ_QUESTION_LIFECYCLE, REQ_VISION_SECTIONS, REQ_FINDING_FORMAT, REQ_RULE_FILE_PLACEMENT, REQ_LOAD_ERRORS_AS_FINDINGS, REQ_VALIDATE_CLI, REQ_VALIDATE_ON_EDIT, REQ_DESIGN_DIRECTORY, REQ_DESIGN_LOAD_ORDER, REQ_DESIGN_UNLISTED_FILES, REQ_RULE_DESIGN_PLACEMENT

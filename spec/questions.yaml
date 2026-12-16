@@ -156,10 +156,12 @@
   title: Are test objects authored or harvested from code?
   description: M0 links tests to requirements with pytest markers. It is open whether test
     objects are authored in the spec, or harvested from the test code later. Recommendation
-    for now is to keep markers and decide when drift detection is designed.
+    for now is to keep markers and decide when drift detection is designed. The answer
+    also decides how test code links to components and design units (REQ_DESIGN_LINKS).
   status: open
   affects: [STORY_SEE_CODE_AND_TESTS, STORY_IMPLEMENT_STORY, STORY_REFINE_STORY,
-    REQ_QUERY_TREE, REQ_QUERY_CONTEXT, STORY_BROWSE_SPEC, REQ_COMPILE_NEEDS_JSON]
+    REQ_QUERY_TREE, REQ_QUERY_CONTEXT, STORY_BROWSE_SPEC, REQ_COMPILE_NEEDS_JSON,
+    STORY_RECORD_DESIGN, REQ_DESIGN_LINKS]
 - id: OQ_ID_STYLE
   type: open_question
   title: Which ID style do interview-generated specs use?
@@ -277,13 +279,44 @@
   type: open_question
   title: How are architecture and design captured between the spec and the code?
   description: VISION_AGENTS_ASSIST carries the work from the spec into architecture and
-    design and then into code. The model has no object type for the design layer yet.
-    Recommendation is to decide when an agent first needs to record a design. Marcin decided
-    the location on 2026-12-09. Design derived from the spec is kept in the repository,
-    and plan-time design notes are not (OQ_PLANS_LOCATION). Still open is its object type
-    and form.
-  status: open
-  affects: [VISION_AGENTS_ASSIST, STORY_IMPLEMENT_STORY]
+    design and then into code. Until M1 the model had no object type for the design layer,
+    and design notes lived only in docs/plans/, outside git. Marcin decided the location on
+    2026-12-09. Design derived from the spec is kept in the repository, and plan-time design
+    notes are not (OQ_PLANS_LOCATION). The object types and their form were decided in the
+    M1 brainstorm on 2026-12-11.
+  status: resolved
+  source: "Marcin, 2026-12-11, M1 brainstorm; docs/design: Marcin, 2026-12-11, record-design
+    plan amendment; design units without satisfies: Marcin, 2026-12-11, record-design review
+    gate (OQ_RECORD_DESIGN_EDGE_CASES); the rationale and the reasons of the alternatives: AI
+    proposal"
+  resolution: >-
+    The V model. Two types sit between requirements and code: arch, a component that
+    satisfies requirements, and design, a design unit that is part of one component and
+    serves its requirements (STORY_RECORD_DESIGN). They are kept in docs/design/
+    under the project root, apart from spec/, and committed with the code. They load as part
+    of the spec, so design derived from the spec stays in the spec, as OQ_PLANS_LOCATION
+    says. Code links to the design unit it implements with a marker in a comment, and origo
+    computes the reverse link (M1 branch 2).
+  alternatives:
+    - impl objects per file that point at code (rejected 2026-12-11; a layer of hand-kept
+      objects)
+    - Design notes only in docs/plans/, outside git (the practice until M1, superseded
+      2026-12-11; the notes are lost, and nothing links them to the spec or the code)
+    - Code paths in the design objects, as implemented_by on requirements (approach B,
+      rejected 2026-12-11; paths rot on every refactor, and checking a symbol depends on the
+      language)
+    - Both directions stored, with implemented_by generated from the markers (approach C,
+      rejected 2026-12-11; the two copies drift apart between a code change and the
+      regeneration, and guarding them needs a consistency check and origo writing spec
+      files)
+  rationale: >-
+    A marker in the code is one stored truth: it works in any language, survives file moves
+    and is written by the agent together with the code, and origo shows the link from both
+    ends. Bidirectional traceability means navigable both ways, not stored twice. Typed
+    components and design units get the validation, queries, site and approval that
+    requirements have, and docs/design/ keeps how origo is built apart from spec/, which
+    keeps what origo must do.
+  affects: [VISION_AGENTS_ASSIST, STORY_IMPLEMENT_STORY, STORY_RECORD_DESIGN]
 - id: OQ_OUT_OF_SCOPE
   type: open_question
   title: How does the model record what is out of scope?
@@ -349,10 +382,12 @@
     to finer requirements and to the tests that verify them, and whether a typo fix or a
     change to a not yet approved child counts. It is also open whether a change of meaning
     in a vision section marks the stories that cite it, for example by comparing a hash of
-    the section's text. origo-spec keeps the status on a typo fix. Recommendation is that a
-    change of meaning marks all descendants suspect, and a typo fix marks none.
+    the section's text. It is also open whether a changed requirement marks the components
+    that satisfy it, and their design units, suspect, since a component is approved on its
+    own (REQ_ARCH_OBJECTS). origo-spec keeps the status on a typo fix. Recommendation is
+    that a change of meaning marks all descendants suspect, and a typo fix marks none.
   status: open
-  affects: [STORY_CHANGE_MARKS_SUSPECT, VISION_TRACE_TO_CODE]
+  affects: [STORY_CHANGE_MARKS_SUSPECT, VISION_TRACE_TO_CODE, STORY_RECORD_DESIGN]
 - id: OQ_SOURCE_MEANING
   type: open_question
   title: What does an origo_goal.md citation in source assert?
@@ -712,12 +747,14 @@
     promises waits for a gap report, which three findings point to - a story without want,
     so_that, actor or significance (caught in review in M0), an outcome section that no
     story cites (OQ_VISION_COVERAGE) and the open questions (OQ_OPEN_QUESTIONS_REPORT).
-    Open is whether the report is part of origo validate, as info lines that never fail
+    The design layer (STORY_RECORD_DESIGN) adds a requirement that no component satisfies
+    and a component without design units, which origo validate does not report. Open is
+    whether the report is part of origo validate, as info lines that never fail
     it, or its own command. Recommendation is its own command, origo gaps, so that
     validate keeps its exit status and output contract (REQ_VALIDATE_CLI).
   status: open
   affects: [VISION_TRUSTED_SPEC, STORY_VALIDATE_CHANGE, STORY_DESCRIBE_APP,
-    OQ_VISION_COVERAGE, OQ_OPEN_QUESTIONS_REPORT]
+    OQ_VISION_COVERAGE, OQ_OPEN_QUESTIONS_REPORT, STORY_RECORD_DESIGN]
 - id: OQ_APPROVAL_CHECK
   type: open_question
   title: Can a check tell an approval by a human from one set by an AI?
@@ -895,3 +932,163 @@
   status: open
   affects: [REQ_LOAD_ERRORS_AS_FINDINGS, REQ_RULE_FILE_PLACEMENT, REQ_FINDING_FORMAT,
     REQ_VISION_SECTIONS, REQ_SPEC_LAYOUT, REQ_VALIDATE_CLI]
+- id: OQ_RETIRE_IMPLEMENTED_BY
+  type: open_question
+  title: Is implemented_by on stories, requirements and tests retired once markers cover
+    origo's code?
+  description: From M1 on, code points to the design unit it implements with a marker, and
+    origo computes the reverse link (OQ_DESIGN_LAYER). Stories, requirements and tests
+    still carry implemented_by paths, which the M0 code needs and which M1 branches 1 and 2
+    still write. Marcin keeps implemented_by for now. Recommendation is to retire it after
+    M1 branch 3, once every requirement with code is reached through a component and its
+    design units. A design unit links to no requirement (OQ_RECORD_DESIGN_EDGE_CASES), so
+    whether a requirement is implemented would then be judged per component. This question
+    does not change OQ_CODE_REF_CHECKS, and REQ_RULE_IMPLEMENTED_BY_EXISTS applies until it
+    is resolved.
+  status: open
+  source: "Marcin, 2026-12-11, M1 brainstorm (keep implemented_by for now); recommendation:
+    AI proposal"
+  affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, STORY_IMPLEMENT_STORY, OQ_CODE_REF_CHECKS,
+    STORY_RECORD_DESIGN, REQ_LINK_TYPES]
+- id: OQ_SOURCE_STRUCTURE
+  type: open_question
+  title: Where is the architecture of the whole source tree recorded?
+  description: The components of STORY_RECORD_DESIGN are flat and name the requirements they
+    satisfy. A project also has the structure of its source tree, which directory holds
+    which component and which components depend on which, and cross-cutting decisions such
+    as the stack, the layers and the error policy.
+  status: resolved
+  source: "Marcin, 2026-12-11, record-design plan amendment; location as paths: Marcin,
+    2026-12-11, record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); the rationale and
+    the reasons of the alternatives: AI proposal"
+  resolution: In arch objects. A component gets an optional location, one or more paths
+    under the project root, each a file or a directory, and an optional uses, the ARCH IDs
+    it depends on. Cross-cutting
+    decisions are open_question objects whose affects names the components, and origo
+    computes the overview from both. This is built in M1 branch 3; branch 1 keeps flat
+    components without the two attributes.
+  alternatives:
+    - A hand-written docs/design/architecture.md (rejected 2026-12-11; reason, an AI
+      proposal - prose that no check ties to the components drifts away from them)
+    - Both the two attributes and a hand-written docs/design/architecture.md (rejected
+      2026-12-11; reason, an AI proposal - two descriptions of one structure to keep in
+      step)
+    - location and uses in branch 1 (rejected 2026-12-11, Marcin chose branch 3; reason, an
+      AI proposal - branch 1 stays with the types, links and placement it needs)
+    - location as the component's directory under the project root (decided Marcin,
+      2026-12-11, record-design plan amendment; superseded 2026-12-11 at the record-design
+      review gate, because seven of origo's eight product units are single files in
+      src/origo/, which one directory cannot tell apart)
+  rationale: One typed source holds the structure. location and uses are validated and
+    linked like every other attribute, the decisions stay in the existing question records,
+    and the computed overview cannot drift from the components.
+  affects: [STORY_RECORD_DESIGN, OQ_DESIGN_LAYER]
+- id: OQ_RECORD_DESIGN_EDGE_CASES
+  type: open_question
+  title: How do components and design units behave at the points that the 2026-12-11
+    persona review of STORY_RECORD_DESIGN found open?
+  description: On 2026-12-11 three personas, a requirements analyst, a skeptic and an
+    expert in V-model architecture and design with bidirectional traceability (ASPICE SWE.2
+    and SWE.3, Sphinx-Needs), reviewed STORY_RECORD_DESIGN, its eight requirements and the
+    M0 requirements it changes before Marcin's approval. Six findings needed his decision.
+    A design unit's own satisfies was not kept within its component's, so the site showed
+    a unit at a requirement that tree and context never reached. A component that
+    satisfies many requirements repeats its design units under each of them in a tree.
+    Components could carry no verification criteria and design units only failure cases,
+    although the story promises tests at each level of the V. OQ_SOURCE_STRUCTURE made a
+    component's location one directory, while seven of origo's eight product units are
+    single files in src/origo/. file-placement errors named a home under the spec directory
+    relative to it and a home in docs/design/ relative to the project root. The prefix DES
+    of the design type invited DESIGN_, while the other prefixes follow their type's name.
+  status: resolved
+  source: "Marcin, 2026-12-11, record-design review gate dialog; wording: AI proposal"
+  resolution: "(1) A design unit has no satisfies. It links only to its component, through
+    part_of, and serves its component's requirements; satisfies is a link of components
+    alone (REQ_DESIGN_LINKS, REQ_DESIGN_OBJECTS). (2) In origo tree a component's design
+    units follow it under every requirement it satisfies, as a test appears under every
+    object it verifies (REQ_QUERY_TREE). (3) Components and design units may both have
+    acceptance and failure_cases (REQ_ARCH_OBJECTS, REQ_DESIGN_OBJECTS). (4) A component's
+    location, built in M1 branch 3, is one or more paths under the project root, each a
+    file or a directory (OQ_SOURCE_STRUCTURE). (5) Every file-placement error names the
+    home by its path from the project root, as finding paths are named, such as
+    spec/roles.yaml (REQ_RULE_FILE_PLACEMENT, REQ_RULE_DESIGN_PLACEMENT). (6) The ID prefix
+    of the design type is DESIGN (REQ_ID_FORMAT)."
+  alternatives:
+    - A check that a design unit's satisfies names only requirements its component
+      satisfies, with tree and context showing under a requirement only the units that name
+      it or name none (rejected 2026-12-11)
+    - A design unit's satisfies without a check, its unit reached only through its
+      component (rejected 2026-12-11)
+    - A component's design units only under its first occurrence in a tree (rejected
+      2026-12-11)
+    - No acceptance or failure_cases on components and design units, their behaviour left
+      to the requirements they serve (rejected 2026-12-11)
+    - failure_cases on design units only, as first written (rejected 2026-12-11)
+    - location as one path, a file or a directory (rejected 2026-12-11)
+    - location as the component's directory, as decided in the record-design plan
+      amendment (superseded 2026-12-11)
+    - Homes under the spec directory named relative to it, and homes in docs/design/
+      relative to the project root (rejected 2026-12-11)
+    - The prefix DES (rejected 2026-12-11)
+  rationale: Marcin chose the options in the gate dialog and stated no further reason. He
+    chose the recommended option for (2) to (6), and for (1) against the recommendation,
+    which was the subset check with filtered tree and context. The reviewers found that the
+    site and the query commands disagreed about a unit whose satisfies left its
+    component's, so that the coding agent missed the unit; that seven of origo's product
+    units share the directory src/origo/; that a home named relative to the spec directory
+    cannot be found from the project root; and that REQ_ID_FORMAT already had to name
+    DESIGN_ as a mistake.
+  affects: [STORY_RECORD_DESIGN, REQ_DESIGN_OBJECTS, REQ_DESIGN_LINKS, REQ_ARCH_OBJECTS,
+    REQ_QUERY_TREE, REQ_COMPILE_DESIGN_NEEDS, OQ_SOURCE_STRUCTURE, REQ_RULE_FILE_PLACEMENT,
+    REQ_RULE_DESIGN_PLACEMENT, REQ_ID_FORMAT, OQ_RETIRE_IMPLEMENTED_BY, OQ_DESIGN_LAYER,
+    VISION_AGENTS_ASSIST]
+- id: OQ_DESIGN_TOOLING
+  type: open_question
+  title: Do the repository's commit tools, session hook and test helpers treat docs/design/
+    as they treat spec/?
+  description: Four tools of origo's repository still read only spec/, the commit-msg
+    check tools/check_commit_refs.py (its guarded paths, its known and removed IDs, and its
+    ID pattern, which lacks ARCH and DESIGN), tools/squash_refs.py, which uses that check,
+    the SessionStart hook .claude/hooks/session_context.py, and the own-spec helper of
+    tests/support/specs.py. origo's repository has no docs/design/ file yet, so nothing is
+    missed today; M1 branch 3 writes the first one. The record-design final branch review
+    (2026-12-14) listed them.
+  status: resolved
+  source: "Marcin, 2026-12-14, record-design final branch review; the rationale and the
+    reasons of the alternatives: AI proposal"
+  resolution: As spec/. A commit that touches docs/design/ ends with Refs lines, and a
+    Refs line accepts the ARCH and DESIGN IDs of docs/design/ and those the commit removes,
+    so the squash Refs of OQ_MERGE_POLICY keep them. The SessionStart hook counts the
+    components and design units awaiting approval, and the tests' own-spec helper reads
+    docs/design/ too. M1 branch 3 builds this before it writes its first docs/design/ file,
+    and CLAUDE.md ground rule 5 then names docs/design/ beside spec, src and tests.
+  alternatives:
+    - Refs lines accept ARCH and DESIGN IDs, but a commit that touches only docs/design/
+      needs none (rejected 2026-12-14; reason, an AI proposal - a design change would reach
+      main without a pointer to what it designs)
+    - Leave the question open until branch 3 is planned (rejected 2026-12-14, Marcin
+      decided now)
+  rationale: docs/design/ holds spec objects that origo loads together with the spec, so a
+    change there needs the same trace as a change to a requirement; origo-trace finds an
+    ID's commits through its Refs lines.
+  affects: [STORY_RECORD_DESIGN, STORY_SEE_CODE_AND_TESTS, OQ_MERGE_POLICY]
+- id: OQ_DESIGN_DIR_FOREIGN_FILES
+  type: open_question
+  title: What does origo do with a project's own files in docs/design/ that are not origo
+    objects?
+  description: "The design directory is the fixed path docs/design/ under the project
+    root, with no project.yaml key (REQ_DESIGN_DIRECTORY). A project may already keep its
+    own files there. Each of its YAML files is judged as an unlisted spec file
+    (REQ_DESIGN_UNLISTED_FILES): one whose items carry no origo type and no origo ID gives
+    an unexpected-file warning, and one whose first typed item carries a type such as
+    design or story, or an ID with an origo prefix, gives a file-placement error, so origo
+    validate exits 1 before the author has written a component. origo's own repository has
+    no such file. The record-design final branch review (2026-12-14) found this, and Marcin
+    moved it to M2, where the first project other than origo uses it. Options: a
+    project.yaml key that names the design directory; in docs/design/, files without a
+    model type give no finding; a documented rule that docs/design/ belongs to origo.
+    Recommendation: none yet; decide with the portability work of M2."
+  status: open
+  source: "Marcin, 2026-12-14, record-design final branch review (record as open for M2);
+    the description and the options: AI proposal"
+  affects: [REQ_DESIGN_DIRECTORY, REQ_DESIGN_UNLISTED_FILES]

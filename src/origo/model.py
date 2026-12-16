@@ -31,6 +31,8 @@ class ObjectType(StrEnum):
     REQ = "req"
     TEST = "test"
     OPEN_QUESTION = "open_question"
+    ARCH = "arch"
+    DESIGN = "design"
 
 
 class SectionKind(StrEnum):
@@ -63,7 +65,7 @@ class Significance(StrEnum):
     COULD = "could"
 
 
-ID_PATTERN = r"^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9]+(_[A-Z0-9]+)*$"
+ID_PATTERN = r"^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9]+(_[A-Z0-9]+)*$"
 ID_PREFIX: dict[ObjectType, str] = {
     ObjectType.VISION: "VISION",
     ObjectType.ROLE: "ROLE",
@@ -72,6 +74,8 @@ ID_PREFIX: dict[ObjectType, str] = {
     ObjectType.REQ: "REQ",
     ObjectType.TEST: "TEST",
     ObjectType.OPEN_QUESTION: "OQ",
+    ObjectType.ARCH: "ARCH",
+    ObjectType.DESIGN: "DESIGN",
 }
 # The link table's field names and incoming titles; implemented_by holds code references, not links.
 INCOMING_TITLES: dict[str, str] = {
@@ -81,6 +85,8 @@ INCOMING_TITLES: dict[str, str] = {
     "verifies": "verified_by",
     "affects": "affected_by",
     "vision": "realized_by",
+    "satisfies": "satisfied_by",
+    "part_of": "units",
 }
 LINK_FIELDS = tuple(INCOMING_TITLES)
 LINK_TARGETS: dict[tuple[str, ObjectType], frozenset[ObjectType]] = {
@@ -90,6 +96,8 @@ LINK_TARGETS: dict[tuple[str, ObjectType], frozenset[ObjectType]] = {
     ("uses_screen", ObjectType.STORY): frozenset({ObjectType.SCREEN}),
     ("verifies", ObjectType.TEST): frozenset({ObjectType.STORY, ObjectType.REQ}),
     ("affects", ObjectType.OPEN_QUESTION): frozenset(ObjectType),
+    ("satisfies", ObjectType.ARCH): frozenset({ObjectType.REQ}),
+    ("part_of", ObjectType.DESIGN): frozenset({ObjectType.ARCH}),
 }
 _ID_RE = re.compile(ID_PATTERN)
 
@@ -227,6 +235,18 @@ class Test(_Rated, _Linked):
     verifies: IdList = Field(min_length=1)
 
 
+class Arch(_Content):
+    PREFIX = ID_PREFIX[ObjectType.ARCH]
+    type: Literal["arch"]
+    satisfies: IdList = Field(min_length=1)
+
+
+class Design(_Content):
+    PREFIX = ID_PREFIX[ObjectType.DESIGN]
+    type: Literal["design"]
+    part_of: Id
+
+
 def _resolution_rule(value: str | None, info: ValidationInfo) -> str | None:
     if value is None and info.data.get("status") is QuestionStatus.RESOLVED:
         raise ValueError("resolution is required when status is resolved")
@@ -248,7 +268,7 @@ class OpenQuestion(_Titled):
 
 
 SpecObject = Annotated[
-    VisionSection | Role | Story | Screen | Req | Test | OpenQuestion,
+    VisionSection | Role | Story | Screen | Req | Test | OpenQuestion | Arch | Design,
     Field(discriminator="type"),
 ]
 MODEL_BY_TYPE: dict[ObjectType, type[BaseModel]] = {
@@ -259,6 +279,8 @@ MODEL_BY_TYPE: dict[ObjectType, type[BaseModel]] = {
     ObjectType.REQ: Req,
     ObjectType.TEST: Test,
     ObjectType.OPEN_QUESTION: OpenQuestion,
+    ObjectType.ARCH: Arch,
+    ObjectType.DESIGN: Design,
 }
 _SPEC_OBJECT = TypeAdapter[SpecObject](SpecObject)
 

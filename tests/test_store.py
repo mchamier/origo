@@ -1,11 +1,23 @@
 """Tests for the loader: files in, objects with locations and findings out (Task 5)."""
 
 import os
+from pathlib import Path
 
 import pytest
-from support.specs import MINIMAL, req, section, story
+from support.specs import (
+    ARCH_FILE,
+    DEFAULT_PROJECT,
+    DESIGNED,
+    MINIMAL,
+    arch,
+    design,
+    req,
+    section,
+    story,
+)
 
-from origo.findings import Location, Severity
+from origo.cli import main
+from origo.findings import Location, Severity, format_text
 from origo.model import MODEL_BY_TYPE, ObjectType
 from origo.store import LeftOut, MisplacedFile, load_spec
 from origo.validate import run_validation
@@ -102,6 +114,20 @@ def test_untyped_unlisted_file_warns(make_spec):
     assert "REQ_A" in spec.index()
 
 
+@pytest.mark.verifies("REQ_DESIGN_DIRECTORY", "REQ_ARCH_OBJECTS", "STORY_RECORD_DESIGN")
+def test_design_directory_loads(make_spec, tmp_path, monkeypatch, capsys):
+    spec_dir = make_spec(DESIGNED)
+    spec, findings = load_spec(spec_dir)
+    assert findings == [] and {"ARCH_A", "DESIGN_A"} <= set(spec.index())
+    monkeypatch.chdir(spec_dir.parent)
+    assert main(["validate", "spec"]) == 0
+    monkeypatch.chdir(tmp_path)
+    assert main(["validate", str(spec_dir)]) == 0
+    capsys.readouterr()
+    assert main(["list", "--type", "design", str(spec_dir)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["DESIGN_A (design, approved) T"]
+
+
 @pytest.mark.verifies("REQ_OBJECT_TYPES")
 def test_one_object_of_each_type_loads(make_spec):
     more = {
@@ -110,10 +136,19 @@ def test_one_object_of_each_type_loads(make_spec):
         "stories/STORY_A.yaml": STORY_A
         + "- id: TEST_A\n  type: test\n  title: A\n  verifies: REQ_A\n  status: approved\n",
     }
-    spec, findings = load_spec(make_spec({**MINIMAL, **more}))  # R-T5b: added and appended
-    assert findings == [] and len(spec.objects) == 7
+    spec, findings = load_spec(make_spec({**DESIGNED, **more}))  # R-T5b: added and appended
+    assert findings == [] and len(spec.objects) == 9
     assert {type(o.obj) for o in spec.objects} == set(MODEL_BY_TYPE.values())
     assert all(type(o.obj) is MODEL_BY_TYPE[ObjectType(o.obj.type)] for o in spec.objects)
+
+
+@pytest.mark.verifies("REQ_DESIGN_OBJECTS")
+@pytest.mark.parametrize("part_of", ["[ARCH_A]", "[ARCH_A, ARCH_B]", "ARCH_A, ARCH_B"])
+def test_design_part_of_list_is_one_schema_finding(make_spec, part_of):
+    files = {**MINIMAL, "stories/STORY_A.yaml": STORY_A + design("DESIGN_A", part_of)}
+    spec, findings = load_spec(make_spec(files))
+    assert [f.rule for f in findings] == ["schema"] and "part_of" in findings[0].message
+    assert {o.obj.id for o in spec.objects} >= {"STORY_A", "REQ_A"}
 
 
 @pytest.mark.verifies("REQ_LOAD_ERRORS_AS_FINDINGS", "REQ_FINDING_FORMAT")
@@ -503,3 +538,231 @@ def test_validation_skips_a_stories_dir_it_cannot_list(make_spec, locked):
     findings = run_validation(spec_dir)[1]
     on_stories = [f for f in findings if f.location.path == spec_dir / "stories"]
     assert [f.rule for f in on_stories] == ["encoding"]
+
+
+@needs_user
+@pytest.mark.verifies(
+    "REQ_LOAD_ERRORS_AS_FINDINGS", "REQ_RULE_FILE_PLACEMENT", "REQ_RULE_DESIGN_PLACEMENT"
+)
+@pytest.mark.parametrize("where", ["spec/stories", "docs/design"])
+def test_validation_survives_a_dir_listable_but_not_searchable(make_spec, locked, where):
+    files = {**MINIMAL, "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A")}
+    spec_dir = make_spec(files)
+    target = spec_dir.parent / where
+    locked(target, 0o644)
+    findings = run_validation(spec_dir)[1]
+    assert findings and any(str(target) in str(f.location.path) for f in findings)
+
+
+def _only(findings, rule, severity, where):
+    [f] = findings
+    assert (f.rule, f.severity, f.location) == (rule, severity, where)
+
+
+@pytest.mark.verifies("REQ_DESIGN_DIRECTORY", "STORY_RECORD_DESIGN")
+def test_design_directory_edge_cases(make_spec):
+    root = make_spec(MINIMAL).parent
+    spec, findings = load_spec(root / "spec")
+    assert findings == [] and not [o for o in spec.objects if o.obj.type == "arch"]
+
+    design_dir = root / "docs/design"
+    for broken in ("file", "link"):
+        make_spec(MINIMAL)
+        (root / "docs").mkdir()
+        if broken == "file":
+            design_dir.write_text("x", encoding="utf-8")
+        else:
+            design_dir.symlink_to("nowhere")
+        spec, findings = load_spec(root / "spec")
+        _only(findings, "unexpected-file", Severity.WARNING, Location(design_dir))
+        assert "not a directory" in findings[0].message and "ARCH_A" not in spec.index()
+
+    spec, findings = load_spec(make_spec({**MINIMAL, ARCH_FILE: "- id: [unclosed\n"}))
+    _only(findings, "yaml-syntax", Severity.ERROR, Location(design_dir / "architecture.yaml", 2))
+    assert "ARCH_A" not in spec.index()
+
+    shaped = {**MINIMAL, ARCH_FILE: arch("ARCH_A", "[REQ_A]").replace("\n  ", "\n")[2:]}
+    spec, findings = load_spec(make_spec(shaped))
+    assert [f.rule for f in findings] == ["file-shape"] and "ARCH_A" not in spec.index()
+
+
+@pytest.mark.verifies("REQ_DESIGN_DIRECTORY")
+def test_spec_dir_dot(make_spec, monkeypatch):
+    spec_dir = make_spec({**DESIGNED, "docs/design/architecture.yaml": arch("ARCH_C", "[REQ_A]")})
+    monkeypatch.chdir(spec_dir)
+    spec, findings = run_validation(Path("."))
+    assert {"ARCH_A", "DESIGN_A"} <= set(spec.index())
+    [f] = findings
+    assert f.rule == "file-placement" and f.location == Location(
+        spec_dir / "docs/design/architecture.yaml"
+    )
+    assert "spec/docs/design/architecture.yaml" in format_text(findings, spec.root)
+    assert f.message.endswith("belongs in docs/design/architecture.yaml")
+
+
+@pytest.mark.verifies("REQ_DESIGN_DIRECTORY")
+def test_spec_dir_docs(tmp_path):
+    docs = tmp_path / "p" / "docs"
+    files = {**MINIMAL, "project.yaml": DEFAULT_PROJECT}
+    files["design/architecture.yaml"] = arch("ARCH_A", "[REQ_A]")
+    for name, text in files.items():
+        (docs / name).parent.mkdir(parents=True, exist_ok=True)
+        (docs / name).write_text(text, encoding="utf-8")
+    spec, findings = run_validation(docs)
+    assert findings == []
+    assert [o.obj.id for o in spec.objects].count("ARCH_A") == 1
+
+
+@pytest.mark.verifies("REQ_DESIGN_LOAD_ORDER", "REQ_RULE_UNIQUE_IDS")
+def test_design_load_order(make_spec):
+    root = make_spec(MINIMAL).parent
+    arch_a = arch("ARCH_A", "[REQ_A]")
+
+    def dups(files):
+        spec_dir = make_spec({**MINIMAL, **files})
+        return [f for f in run_validation(spec_dir)[1] if f.rule == "duplicate-id"]
+
+    text = STORY_A + arch_a
+    [dup] = dups({ARCH_FILE: arch_a, "stories/STORY_A.yaml": text})
+    first = line_of(text, "- id: ARCH_A")
+    assert dup.location == Location(root / "docs/design/architecture.yaml", 1)
+    assert dup.message == f"duplicate ID; first at spec/stories/STORY_A.yaml:{first}"
+
+    [dup] = dups(
+        {
+            "../docs/design/ARCH_A.yaml": design("DESIGN_X", "ARCH_A"),
+            "../docs/design/ARCH_B.yaml": design("DESIGN_X", "ARCH_B"),
+            ARCH_FILE: arch_a + arch("ARCH_B", "[REQ_A]"),
+        }
+    )
+    assert dup.location == Location(root / "docs/design/ARCH_B.yaml", 1)
+    assert "first at docs/design/ARCH_A.yaml:1" in dup.message
+
+    [dup] = dups({ARCH_FILE: arch_a, "drafts/x.yaml": arch_a})
+    assert dup.location == Location(root / "spec/drafts/x.yaml", 1)
+
+
+@pytest.mark.verifies("REQ_DESIGN_UNLISTED_FILES")
+def test_design_unlisted_files(make_spec):
+    design_dir = make_spec(DESIGNED).parent / "docs/design"
+
+    def judged(name, text):
+        spec_dir = make_spec({**DESIGNED, f"../docs/design/{name}": text})
+        return load_spec(spec_dir)
+
+    _, findings = judged("old/notes.yaml", "- note: x\n")
+    _only(findings, "unexpected-file", Severity.WARNING, Location(design_dir / "old"))
+
+    _, findings = judged("notes.yaml", "- note: x\n")
+    _only(findings, "unexpected-file", Severity.WARNING, Location(design_dir / "notes.yaml"))
+
+    for name in ("ARCH_A.yml", "arch_a.yaml", "old/architecture.yaml"):
+        text = arch("ARCH_C", "[REQ_A]") if "old" in name else design("DESIGN_B", "ARCH_A")
+        spec, findings = judged(name, text)
+        [m] = spec.misplaced_files
+        assert findings == [] and m.path == design_dir / name
+        assert m.first_type is (ObjectType.ARCH if "old" in name else ObjectType.DESIGN)
+
+    for name in ("README.md", ".draft.yaml"):
+        spec, findings = judged(name, design("DESIGN_B", "ARCH_A"))
+        assert findings == [] and spec.misplaced_files == ()
+
+    _, findings = judged("old/notes.yaml", "- id: [unclosed\n")
+    assert [(f.rule, f.location.path) for f in findings if f.rule == "yaml-syntax"] == [
+        ("yaml-syntax", design_dir / "old/notes.yaml")
+    ]
+
+
+@pytest.mark.verifies("REQ_LOAD_ERRORS_AS_FINDINGS")
+def test_left_out_keeps_design_links(make_spec):
+    files = {
+        **MINIMAL,
+        ARCH_FILE: arch("ARCH_A", "[REQ_A]", status="bogus"),
+        "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A", status="bogus"),
+    }
+    spec, _ = load_spec(make_spec(files))
+    by_id = {lo.id: lo for lo in spec.left_out}
+    assert by_id["ARCH_A"].satisfies == ("REQ_A",) and by_id["ARCH_A"].part_of is None
+    assert by_id["DESIGN_A"].part_of == "ARCH_A" and by_id["DESIGN_A"].satisfies == ()
+
+
+ACCEPTED = "[{given: g, when: w, then: t}]"
+
+
+@pytest.mark.verifies("REQ_ARCH_OBJECTS", "REQ_DESIGN_OBJECTS")
+def test_proposed_design_objects_with_acceptance_give_no_finding(make_spec):
+    extra = {"status": "proposed_by_ai", "acceptance": ACCEPTED, "failure_cases": "[f]"}
+    files = {
+        **MINIMAL,
+        ARCH_FILE: arch("ARCH_A", "[REQ_A]", **extra),
+        "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A", **extra),
+    }
+    spec_dir = make_spec(files)
+    assert run_validation(spec_dir)[1] == []
+    spec, _ = load_spec(spec_dir)
+    assert len(spec.index()["ARCH_A"].obj.acceptance) == 1
+
+
+@pytest.mark.verifies("REQ_ARCH_OBJECTS")
+def test_approved_component_may_satisfy_a_proposed_requirement(make_spec):
+    spec_dir = make_spec({**DESIGNED, "stories/STORY_A.yaml": STORY_A})
+    status = {o.obj.id: o.obj.status.value for o in load_spec(spec_dir)[0].objects}
+    assert (status["ARCH_A"], status["REQ_A"]) == ("approved", "proposed_by_ai")
+    assert run_validation(spec_dir)[1] == []
+
+
+def _rules(findings, rule):
+    return [f for f in findings if f.rule == rule]
+
+
+@pytest.mark.verifies("REQ_DESIGN_UNLISTED_FILES")
+def test_misplaced_design_files_get_one_placement_error(make_spec):
+    unit = design("DESIGN_B", "ARCH_A")
+    for name in ("ARCH_A.yml", "arch_a.yaml"):
+        spec_dir = make_spec({**DESIGNED, f"../docs/design/{name}": unit})
+        findings = run_validation(spec_dir)[1]
+        [placed] = _rules(findings, "file-placement")
+        assert placed.location == Location(spec_dir.parent / "docs/design" / name)
+        assert placed.message.endswith("belongs in docs/design/ARCH_A.yaml")
+        assert not _rules(findings, "unexpected-file")
+
+    nested = {**DESIGNED, "../docs/design/old/architecture.yaml": arch("ARCH_C", "[REQ_A]")}
+    findings = run_validation(make_spec(nested))[1]
+    [placed] = _rules(findings, "file-placement")
+    assert placed.location.line is None and placed.message.endswith("docs/design/architecture.yaml")
+    assert not [f for f in findings if f.severity is Severity.WARNING]
+
+    notes = {**DESIGNED, "../docs/design/notes.yaml": "- note: x\n"}
+    findings = run_validation(make_spec(notes))[1]
+    assert [f.rule for f in findings] == ["unexpected-file"]
+    assert findings[0].severity is Severity.WARNING
+
+
+@pytest.mark.verifies("REQ_RULE_FILE_PLACEMENT")
+def test_typed_unlisted_design_file_with_a_req_names_the_req_home(make_spec):
+    files = {**DESIGNED, "../docs/design/notes.yaml": req("REQ_X", "STORY_A")}
+    spec_dir = make_spec(files)
+    [placed] = _rules(run_validation(spec_dir)[1], "file-placement")
+    assert placed.location.path == spec_dir.parent / "docs/design/notes.yaml"
+    assert placed.message.endswith("belongs in spec/stories/STORY_A.yaml")
+
+
+@pytest.mark.verifies("REQ_SPEC_LAYOUT", "REQ_DESIGN_LOAD_ORDER")
+def test_architecture_loads_before_the_unit_files(make_spec):
+    both = {**DESIGNED, "../docs/design/ARCH_A.yaml": arch("ARCH_A", "[REQ_A]")}
+    spec_dir = make_spec(both)
+    [dup] = _rules(run_validation(spec_dir)[1], "duplicate-id")
+    assert dup.location == Location(spec_dir.parent / "docs/design/ARCH_A.yaml", 1)
+    assert dup.message == "duplicate ID; first at docs/design/architecture.yaml:1"
+
+
+@pytest.mark.verifies("REQ_LOAD_ERRORS_AS_FINDINGS")
+def test_mistyped_design_objects_count_under_their_prefix(make_spec):
+    files = {
+        **MINIMAL,
+        ARCH_FILE: arch("ARCH_A", "[REQ_A]", type="bogus"),
+        "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A", type="bogus"),
+    }
+    findings = run_validation(make_spec(files))[1]
+    assert sorted(f.object_id for f in _rules(findings, "schema")) == ["ARCH_A", "DESIGN_A"]
+    assert not _rules(findings, "file-placement")

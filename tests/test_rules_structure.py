@@ -1,14 +1,18 @@
 """Tests for the structural rules: unique IDs and file placement (Task 6)."""
 
 import pytest
-from support.specs import MINIMAL, req, section, story
+from support.specs import ARCH_FILE, DESIGNED, MINIMAL, arch, design, req, section, story
 
+from origo.cli import main
 from origo.findings import Location
 from origo.validate import run_validation
 
 STORY_A = MINIMAL["stories/STORY_A.yaml"]
 VISION = MINIMAL["vision.md"]
 ROLE_B = "- id: ROLE_B\n  type: role\n  title: B\n  status: approved\n"
+QUESTION = "- id: OQ_A\n  type: open_question\n  title: Q\n  status: open\n"
+ARCH_A_FILE = "../docs/design/ARCH_A.yaml"
+TWO_ARCHS = arch("ARCH_A", "[REQ_A]") + arch("ARCH_B", "[REQ_A]")
 VISION_Y = "- id: VISION_Y\n  type: vision\n  title: Y\n  kind: outcome\n  status: approved\n"
 
 
@@ -94,7 +98,7 @@ def test_left_out_story_keeps_its_id(make_spec):
     assert dup.location.line == 6
     placed = _placement(findings)
     assert [(f.object_id, f.location.line) for f in placed] == [("STORY_B", 6)]
-    assert "stories/STORY_B.yaml" in placed[0].message
+    assert placed[0].message.endswith("belongs in spec/stories/STORY_B.yaml")
     assert [f.rule for f in findings] == ["schema", "duplicate-id", "file-placement"]
 
 
@@ -116,24 +120,24 @@ def _placement(findings):
 
 
 PLACEMENT_CASES = {
-    "role in a story file": ({"stories/STORY_A.yaml": STORY_A + ROLE_B}, "roles.yaml"),
+    "role in a story file": ({"stories/STORY_A.yaml": STORY_A + ROLE_B}, "spec/roles.yaml"),
     "vision object in roles.yaml": (
         {"roles.yaml": MINIMAL["roles.yaml"] + VISION_Y},
-        "vision.md",
+        "spec/vision.md",
     ),
-    "story in questions.yaml": ({"questions.yaml": story("STORY_B")}, "stories/STORY_B.yaml"),
+    "story in questions.yaml": ({"questions.yaml": story("STORY_B")}, "spec/stories/STORY_B.yaml"),
     "story file without a story": ({"stories/STORY_B.yaml": ""}, None),
-    "story in notes.yaml": ({"stories/notes.yaml": story("STORY_B")}, "stories/STORY_B.yaml"),
+    "story in notes.yaml": ({"stories/notes.yaml": story("STORY_B")}, "spec/stories/STORY_B.yaml"),
     "req in the file of another story": (
         {
             "stories/STORY_A.yaml": STORY_A + req("REQ_B", "STORY_B"),
             "stories/STORY_B.yaml": story("STORY_B"),
         },
-        "stories/STORY_B.yaml",
+        "spec/stories/STORY_B.yaml",
     ),
     "test verifying a req of another file": (
         {"stories/STORY_B.yaml": story("STORY_B") + test_item("TEST_B", "[REQ_A]")},
-        "stories/STORY_A.yaml",
+        "spec/stories/STORY_A.yaml",
     ),
 }
 
@@ -145,7 +149,7 @@ def test_file_placement_errors(make_spec, files, home):
     placed = _placement(findings)
     assert len(placed) == 1
     if home is not None:
-        assert home in placed[0].message
+        assert placed[0].message.endswith(f"belongs in {home}")
 
 
 @pytest.mark.verifies("REQ_RULE_FILE_PLACEMENT", "REQ_FINDING_FORMAT")
@@ -156,26 +160,32 @@ def test_story_files_hold_one_story(make_spec):
     spec_dir, findings = run(make_spec, {"vision.md": VISION, **own})
     [placed] = _placement(findings)
     assert placed.location == Location(spec_dir / "stories/STORY_X.yaml", 1)
-    assert placed.object_id == "STORY_A" and "stories/STORY_A.yaml" in placed.message
+    assert placed.object_id == "STORY_A"
+    assert placed.message.endswith("belongs in spec/stories/STORY_A.yaml")
 
     text = STORY_A + story("STORY_B")
     spec_dir, findings = run(make_spec, {**MINIMAL, "stories/STORY_A.yaml": text})
     [placed] = _placement(findings)
-    assert placed.object_id == "STORY_B" and "stories/STORY_B.yaml" in placed.message
+    assert placed.object_id == "STORY_B"
+    assert placed.message.endswith("belongs in spec/stories/STORY_B.yaml")
     assert placed.location.line == line_of(text, "- id: STORY_B")
 
 
 UNLISTED = [
-    ("STORY_B.yaml", story("STORY_B"), "stories/STORY_B.yaml"),
-    ("stories/STORY_B.yml", story("STORY_B"), "stories/STORY_B.yaml"),
-    ("drafts/STORY_X.yaml", story("STORY_X"), "stories/STORY_X.yaml"),
-    ("drafts/STORY_X.yaml", story("STORY_X").replace("\n  ", "\n")[2:], "stories/STORY_X.yaml"),
-    ("extra.yaml", ROLE_B + story("STORY_B"), "roles.yaml"),
+    ("STORY_B.yaml", story("STORY_B"), "spec/stories/STORY_B.yaml"),
+    ("stories/STORY_B.yml", story("STORY_B"), "spec/stories/STORY_B.yaml"),
+    ("drafts/STORY_X.yaml", story("STORY_X"), "spec/stories/STORY_X.yaml"),
+    (
+        "drafts/STORY_X.yaml",
+        story("STORY_X").replace("\n  ", "\n")[2:],
+        "spec/stories/STORY_X.yaml",
+    ),
+    ("extra.yaml", ROLE_B + story("STORY_B"), "spec/roles.yaml"),
     ("extra.yaml", "- type: banana\n  title: t\n", None),
-    ("extra.yaml", story("STORY_X", type="stroy"), "stories/STORY_X.yaml"),
-    ("extra.yaml", req("REQ_B", "STORY_A"), "stories/STORY_A.yaml"),
-    ("extra.yaml", test_item("TEST_X", "[REQ_A, REQ_Z]"), "stories/STORY_A.yaml"),
-    ("extra.yaml", test_item("TEST_X", "[REQ_Z]"), "stories/"),
+    ("extra.yaml", story("STORY_X", type="stroy"), "spec/stories/STORY_X.yaml"),
+    ("extra.yaml", req("REQ_B", "STORY_A"), "spec/stories/STORY_A.yaml"),
+    ("extra.yaml", test_item("TEST_X", "[REQ_A, REQ_Z]"), "spec/stories/STORY_A.yaml"),
+    ("extra.yaml", test_item("TEST_X", "[REQ_Z]"), "spec/stories/"),
 ]
 
 
@@ -185,9 +195,10 @@ def test_unlisted_typed_files_give_one_placement_error(make_spec, name, text, ho
     spec_dir, findings = run(make_spec, {**MINIMAL, name: text})
     both = [f for f in findings if f.rule in ("file-placement", "unexpected-file")]
     assert [(f.rule, f.location) for f in both] == [("file-placement", Location(spec_dir / name))]
-    assert (home in both[0].message) if home else ("belongs in" not in both[0].message)
-    if home == "stories/":
-        assert both[0].message.endswith("stories/")
+    if home:
+        assert both[0].message.endswith(f"belongs in {home}")
+    else:
+        assert "belongs in" not in both[0].message
 
 
 @pytest.mark.verifies("REQ_RULE_FILE_PLACEMENT")
@@ -294,7 +305,8 @@ def test_test_with_several_targets(make_spec, test_text, expect):
     if expect is None:
         assert placed == []
         return
-    assert [f.object_id for f in placed] == ["TEST_B"] and expect in placed[0].message
+    assert [f.object_id for f in placed] == ["TEST_B"]
+    assert placed[0].message.endswith(f"belongs in spec/{expect}")
     assert [f.rule for f in findings if f.rule == "schema"] == (
         ["schema"] if "done" in test_text else []
     )
@@ -322,7 +334,7 @@ def test_copy_of_a_story_in_another_story_file(make_spec):
         ("duplicate-id", where, "STORY_A"),
         ("file-placement", where, "STORY_A"),
     ]
-    assert "stories/STORY_A.yaml" in findings[1].message
+    assert findings[1].message.endswith("belongs in spec/stories/STORY_A.yaml")
 
 
 @pytest.mark.verifies("REQ_RULE_FILE_PLACEMENT", "REQ_RULE_UNIQUE_IDS", "REQ_FINDING_FORMAT")
@@ -334,3 +346,138 @@ def test_second_story_in_its_own_file_gives_duplicate_and_placement(make_spec):
         ("duplicate-id", where),
         ("file-placement", where),
     ]
+
+
+ARCH_ROOT = "docs/design/architecture.yaml"
+DESIGN_ROOT = "docs/design/ARCH_A.yaml"
+STORY_ROOT = "spec/stories/STORY_A.yaml"
+DESIGN_UNIT = "- id: DESIGN_B"
+ARCH_UNIT = "- id: ARCH_C"
+DESIGN_CASES = {
+    "arch in a story file": (
+        {"stories/STORY_A.yaml": STORY_A + arch("ARCH_C", "[REQ_A]")},
+        [("file-placement", STORY_ROOT, ARCH_UNIT, f"an arch belongs in {ARCH_ROOT}")],
+    ),
+    "arch in a design file": (
+        {ARCH_A_FILE: design("DESIGN_A", "ARCH_A") + arch("ARCH_C", "[REQ_A]")},
+        [("file-placement", DESIGN_ROOT, ARCH_UNIT, f"belongs in {ARCH_ROOT}")],
+    ),
+    "design in the file of another arch": (
+        {ARCH_A_FILE: design("DESIGN_B", "ARCH_B"), ARCH_FILE: TWO_ARCHS},
+        [("file-placement", DESIGN_ROOT, DESIGN_UNIT, "belongs in docs/design/ARCH_B.yaml")],
+    ),
+    "design of a missing arch in its file": (
+        {ARCH_A_FILE: design("DESIGN_B", "ARCH_Z")},
+        [("link-target", DESIGN_ROOT, DESIGN_UNIT, None)],
+    ),
+    "design of a req in a design file": (
+        {ARCH_A_FILE: design("DESIGN_B", "REQ_A")},
+        [("link-target", DESIGN_ROOT, DESIGN_UNIT, None)],
+    ),
+    "design of a missing arch in a story file": (
+        {"stories/STORY_A.yaml": STORY_A + design("DESIGN_B", "ARCH_Z")},
+        [
+            ("link-target", STORY_ROOT, DESIGN_UNIT, None),
+            ("file-placement", STORY_ROOT, DESIGN_UNIT, "belongs in docs/design/"),
+        ],
+    ),
+    "design in a story file": (
+        {"stories/STORY_A.yaml": STORY_A + design("DESIGN_B", "ARCH_A")},
+        [("file-placement", STORY_ROOT, DESIGN_UNIT, f"belongs in {DESIGN_ROOT}")],
+    ),
+    "design in architecture.yaml": (
+        {ARCH_FILE: arch("ARCH_A", "[REQ_A]") + design("DESIGN_B", "ARCH_A")},
+        [("file-placement", ARCH_ROOT, DESIGN_UNIT, f"belongs in {DESIGN_ROOT}")],
+    ),
+    "design of a left-out arch": (
+        {
+            ARCH_FILE: arch("ARCH_A", "[REQ_A]") + arch("ARCH_B", "[REQ_A]", status="bogus"),
+            "stories/STORY_A.yaml": STORY_A + design("DESIGN_B", "ARCH_B"),
+        },
+        [
+            ("schema", ARCH_ROOT, "- id: ARCH_B", None),
+            ("file-placement", STORY_ROOT, DESIGN_UNIT, "belongs in docs/design/ARCH_B.yaml"),
+        ],
+    ),
+    "design in a typed unlisted file": (
+        {"drafts/x.yaml": design("DESIGN_B", "ARCH_A")},
+        [("file-placement", "spec/drafts/x.yaml", None, f"belongs in {DESIGN_ROOT}")],
+    ),
+    "question in a design file": (
+        {ARCH_A_FILE: design("DESIGN_A", "ARCH_A") + QUESTION},
+        [("file-placement", DESIGN_ROOT, "- id: OQ_A", "belongs in spec/questions.yaml")],
+    ),
+    "req in architecture.yaml": (
+        {ARCH_FILE: arch("ARCH_A", "[REQ_A]") + req("REQ_B", "STORY_A")},
+        [("file-placement", ARCH_ROOT, "- id: REQ_B", f"belongs in {STORY_ROOT}")],
+    ),
+    "empty design file": (
+        {ARCH_A_FILE: ""},
+        [("file-placement", DESIGN_ROOT, None, "the design file holds no design unit")],
+    ),
+    "design file that does not parse": (
+        {ARCH_A_FILE: "- id: [unclosed\n"},
+        [("yaml-syntax", DESIGN_ROOT, 2, None)],
+    ),
+    "design file with a top-level mapping": (
+        {ARCH_A_FILE: design("DESIGN_A", "ARCH_A").replace("\n  ", "\n")[2:]},
+        [("file-shape", DESIGN_ROOT, None, None)],
+    ),
+    "design with a bad status for another arch": (
+        {ARCH_A_FILE: design("DESIGN_B", "ARCH_B", status="done"), ARCH_FILE: TWO_ARCHS},
+        [
+            ("schema", DESIGN_ROOT, DESIGN_UNIT, None),
+            ("file-placement", DESIGN_ROOT, DESIGN_UNIT, "belongs in docs/design/ARCH_B.yaml"),
+        ],
+    ),
+    "design of a list of arches": (
+        {ARCH_A_FILE: design("DESIGN_B", "[ARCH_A, ARCH_B]"), ARCH_FILE: TWO_ARCHS},
+        [("schema", DESIGN_ROOT, DESIGN_UNIT, None)],
+    ),
+}
+
+
+def _line(text, first):
+    if first is None:
+        return 0
+    return first if isinstance(first, int) else line_of(text, first)
+
+
+def _key(spec_dir, finding):
+    path = finding.location.path.relative_to(spec_dir.parent).as_posix()
+    return (path, finding.location.line or 0, finding.rule)
+
+
+@pytest.mark.verifies("REQ_RULE_DESIGN_PLACEMENT", "REQ_RULE_FILE_PLACEMENT")
+@pytest.mark.parametrize("files, expected", DESIGN_CASES.values(), ids=DESIGN_CASES)
+def test_design_placement(make_spec, files, expected):
+    spec_dir, findings = run(make_spec, {**DESIGNED, **files})
+    texts = {}
+    for path in spec_dir.parent.glob("**/*.yaml"):
+        texts[path.relative_to(spec_dir.parent).as_posix()] = path.read_text(encoding="utf-8")
+    want = sorted(
+        (path, _line(texts[path], first), rule, suffix) for rule, path, first, suffix in expected
+    )
+    found = sorted(findings, key=lambda f: _key(spec_dir, f))
+    assert [_key(spec_dir, f) for f in found] == [w[:3] for w in want]
+    for (_, _, _, suffix), finding in zip(want, found, strict=True):
+        assert ".." not in finding.message
+        assert suffix is None or finding.message.endswith(suffix)
+
+
+@pytest.mark.verifies("REQ_RULE_DESIGN_PLACEMENT", "REQ_RULE_FILE_PLACEMENT")
+def test_article_before_a_vowel_type(make_spec):
+    files = {**DESIGNED, ARCH_A_FILE: design("DESIGN_A", "ARCH_A") + QUESTION}
+    _, findings = run(make_spec, files)
+    [placed] = [f for f in findings if f.rule == "file-placement"]
+    assert placed.message.startswith("an open_question belongs in ")
+
+
+@pytest.mark.verifies("REQ_RULE_DESIGN_PLACEMENT", "REQ_RULE_FILE_PLACEMENT")
+def test_homes_named_from_the_project_root(make_spec, tmp_path, monkeypatch, capsys):
+    files = {**DESIGNED, "roles.yaml": MINIMAL["roles.yaml"] + arch("ARCH_C", "[REQ_A]")}
+    spec_dir = make_spec(files)
+    monkeypatch.chdir(tmp_path)
+    assert main(["validate", str(spec_dir)]) == 1
+    out = capsys.readouterr().out
+    assert "belongs in docs/design/architecture.yaml" in out and ".." not in out

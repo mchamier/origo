@@ -56,11 +56,14 @@ class LeftOut:
     location: Location
     parent: str | None = None
     verifies: tuple[str, ...] = ()
+    satisfies: tuple[str, ...] = ()
+    part_of: str | None = None
 
 
 @dataclass(frozen=True)
 class MisplacedFile:
-    """A typed unlisted file, or a .yml file directly in stories/."""
+    """A typed unlisted file, a .yml file directly in stories/, or a typed file of the design
+    directory that is not named for its component (an untyped one is only "not a spec file")."""
 
     path: Path
     first_type: ObjectType | None = None
@@ -84,6 +87,13 @@ class Spec:
     # sections of a vision.md whose block has yaml-syntax are absent, and a story citing such a
     # section still gets link-target.
     unread_files: tuple[Path, ...] = ()
+    # Listed files whose top level is not a list: the file-shape finding stands for them.
+    shapeless_files: tuple[Path, ...] = ()
+
+    @property
+    def design_dir(self) -> Path:
+        """docs/design/ under the project root, which holds the components and design units."""
+        return design_dir_of(self.root)
 
     def index(self) -> dict[str, LoadedObject]:
         """The loaded objects by ID, keeping the first occurrence of each."""
@@ -112,17 +122,30 @@ class Spec:
         return sorted(rows, key=lambda row: (self._file_key(row[2].path), row[2].line or 0))
 
     def _file_key(self, path: Path) -> tuple[int, str]:
+        """Load order: listed spec, architecture, design files, unlisted spec, unlisted design."""
+        base = len(_LISTED)
+        if path.is_relative_to(self.design_dir):
+            rel = path.relative_to(self.design_dir).as_posix()
+            if rel == "architecture.yaml":
+                return (base + 1, "")
+            return (base + (2 if is_design_file_name(rel) else 4), rel)
         rel = path.relative_to(self.spec_dir).as_posix()
         if rel in _LISTED:
             return (_LISTED.index(rel), "")
         listed_story = rel.startswith("stories/") and rel.count("/") == 1 and rel.endswith(".yaml")
-        return (len(_LISTED) + (0 if listed_story else 1), rel)
+        return (base if listed_story else base + 3, rel)
 
 
 # --- reading YAML ---------------------------------------------------------------------------
 
 _ID_RE = re.compile(ID_PATTERN)
 _TYPE_BY_PREFIX = {prefix: kind for kind, prefix in ID_PREFIX.items()}
+
+
+def is_design_file_name(name: str) -> bool:
+    """A file name that makes a design file: an ARCH ID and .yaml, directly in docs/design/."""
+    stem = name.removesuffix(".yaml")
+    return stem != name and stem.startswith("ARCH_") and _ID_RE.fullmatch(stem) is not None
 
 
 class _Problem(NamedTuple):
@@ -239,13 +262,18 @@ def _valid_id(value: Any) -> str | None:
     return None
 
 
+def design_dir_of(root: Path) -> Path:
+    """docs/design/ under a project root: where components and design units live."""
+    return root / "docs" / "design"
+
+
 def _valid_ids(value: Any) -> list[str]:
     values = value if isinstance(value, list) else [value]
     return [found for v in values if (found := _valid_id(v)) is not None]
 
 
 def _placement_type(item: Mapping[Any, Any]) -> ObjectType | None:
-    """The declared type when it is one of the seven, else the type the ID prefix names."""
+    """The declared type when it is an object type, else the type the ID prefix names."""
     declared = item.get("type")
     if isinstance(declared, str) and declared in set(ObjectType):
         return ObjectType(declared)
@@ -260,13 +288,21 @@ def _left_out(
     if oid is None or kind is None:
         return None
     return LeftOut(
-        oid, kind, location, _valid_id(item.get("parent")), tuple(_valid_ids(item.get("verifies")))
+        oid,
+        kind,
+        location,
+        _valid_id(item.get("parent")),
+        tuple(_valid_ids(item.get("verifies"))),
+        tuple(_valid_ids(item.get("satisfies"))),
+        _valid_id(item.get("part_of")),
     )
 
 
 def _first_link(kind: ObjectType, item: Mapping[Any, Any]) -> str | None:
     if kind is ObjectType.REQ:
         return _valid_id(item.get("parent"))
+    if kind is ObjectType.DESIGN:
+        return _valid_id(item.get("part_of"))
     if kind is ObjectType.TEST:
         return next(iter(_valid_ids(item.get("verifies"))), None)
     return None
@@ -488,6 +524,9 @@ class _Load:
         self.left_out: list[LeftOut] = []
         self.misplaced: list[MisplacedFile] = []
         self.unread: list[Path] = []
+        self.shapeless: list[Path] = []
+        self.design_dir = design_dir_of(spec_dir.parent)
+        self.design_files: list[Path] = []
         self.listings: dict[Path, list[Path]] = {}
 
     def spec(self) -> Spec:
@@ -499,6 +538,7 @@ class _Load:
             tuple(self.left_out),
             tuple(self.misplaced),
             tuple(self.unread),
+            tuple(self.shapeless),
         )
 
     def add(
@@ -514,6 +554,7 @@ class _Load:
             self.load_object_file(self.spec_dir / name)
         for path in self.story_files():
             self.load_object_file(path)
+        self.load_design()
         self.load_unlisted()
 
     # reading
@@ -551,7 +592,7 @@ class _Load:
 
     def load_project(self) -> None:
         path = self.spec_dir / "project.yaml"
-        if not _present(path):
+        if not is_present(path):
             self.add("missing-project", "project.yaml is missing", path)
             return
         data, failure = self.read_yaml_file(path)
@@ -578,17 +619,18 @@ class _Load:
         stories = self.spec_dir / "stories"
         if not _is_dir(stories):
             return []
-        found = [p for p in self.listing(stories) if p.name.endswith(".yaml") and _present(p)]
+        found = [p for p in self.listing(stories) if p.name.endswith(".yaml") and is_present(p)]
         return sorted((p for p in found if not p.name.startswith(".")), key=lambda p: p.name)
 
     def load_object_file(self, path: Path) -> None:
-        if not _present(path):
+        if not is_present(path):
             return
         data, failure = self.read_yaml_file(path)
         if failure is not None or data is None:
             return
         if not isinstance(data, list):
             self.add("file-shape", "the top level must be a list of objects", path)
+            self.shapeless.append(path)
             return
         for i, item in enumerate(data):
             self.load_item(path, item, _lc(data).item(i)[0] + 1)
@@ -623,7 +665,7 @@ class _Load:
 
     def load_vision(self) -> None:
         path = self.spec_dir / "vision.md"
-        text = self.read_text(path) if _present(path) else None
+        text = self.read_text(path) if is_present(path) else None
         if text is None:
             return
         scan = _Scan(_split_lines(text))
@@ -668,50 +710,76 @@ class _Load:
         except ValidationError as err:
             self.reject(err, plain, where, heading.line + 1, ObjectType.VISION)
 
+    # the design directory
+
+    def load_design(self) -> None:
+        """architecture.yaml, then the design files by name; nothing when docs/design is absent."""
+        if not _is_dir(self.design_dir):
+            if os.path.lexists(self.design_dir):
+                message = "the design directory is not a directory"
+                self.add("unexpected-file", message, self.design_dir)
+            return
+        self.load_object_file(self.design_dir / "architecture.yaml")
+        named = [p for p in self.listing(self.design_dir) if is_design_file_name(p.name)]
+        self.design_files = sorted((p for p in named if is_present(p)), key=lambda p: p.name)
+        for path in self.design_files:
+            self.load_object_file(path)
+
     # unlisted files
 
     def load_unlisted(self) -> None:
         listed = {self.spec_dir / name for name in _LISTED} | set(self.story_files())
-        files = [p for p in _yaml_files(self.spec_dir) if p not in listed]
-        files.sort(key=lambda p: p.relative_to(self.spec_dir).as_posix())
+        self.judge_unlisted(self.spec_dir, listed)
+        if _is_dir(self.design_dir):
+            listed = {self.design_dir / "architecture.yaml", *self.design_files}
+            self.judge_unlisted(self.design_dir, listed)
+
+    def judge_unlisted(self, root: Path, listed: set[Path]) -> None:
+        """The unlisted YAML files under the spec or the design directory, sorted by path."""
+        skip = self.design_dir if root == self.spec_dir else None
+        files = [p for p in _yaml_files(root, skip) if p not in listed]
+        files.sort(key=lambda p: p.relative_to(root).as_posix())
         typed_roots: set[Path | None] = set()
         for path in files:
-            if self.load_unlisted_file(path):
-                typed_roots.add(self.foreign_root(path))
-        for directory in self.foreign_dirs():
+            if self.load_unlisted_file(path, root):
+                typed_roots.add(self.foreign_root(path, root))
+        for directory in self.foreign_dirs(root):
             if directory not in typed_roots:
                 self.add("unexpected-file", "the directory holds no spec objects", directory)
 
-    def load_unlisted_file(self, path: Path) -> bool:
+    def load_unlisted_file(self, path: Path, root: Path) -> bool:
         """Read one unlisted file; True when it is typed."""
         data, failure = self.read_yaml_file(path)
         if failure == "encoding":
             return False
         items = _items_of(data)
         typed = any("type" in item for item, _ in items)
-        if typed or (path.parent == self.spec_dir / "stories" and path.suffix == ".yml"):
+        story_yml = root == self.spec_dir and path.parent == root / "stories"
+        if typed or (story_yml and path.suffix == ".yml"):
             self.misplaced.append(_misplaced(path, items))
             self.left_out += [
                 lo for item, line in items if (lo := _left_out(item, Location(path, line)))
             ]
-        elif failure is None and path.parent == self.spec_dir:
+        elif failure is None and path.parent == root:
             self.add("unexpected-file", "not a spec file", path)
         return typed
 
-    def foreign_root(self, path: Path) -> Path | None:
-        """The topmost foreign directory above the file, or None directly in spec/ or stories/."""
-        parts = path.relative_to(self.spec_dir).parts
-        depth = 2 if parts[0] == "stories" else 1
-        return self.spec_dir.joinpath(*parts[:depth]) if len(parts) > depth else None
+    def foreign_root(self, path: Path, root: Path) -> Path | None:
+        """The topmost foreign directory above the file, or None when the file sits in a root."""
+        parts = path.relative_to(root).parts
+        depth = 2 if root == self.spec_dir and parts[0] == "stories" else 1
+        return root.joinpath(*parts[:depth]) if len(parts) > depth else None
 
-    def foreign_dirs(self) -> list[Path]:
-        stories = self.spec_dir / "stories"
-        parents = [self.spec_dir, stories] if _is_dir(stories) else [self.spec_dir]
-        found = [d for p in parents for d in self.listing(p) if _is_dir(d) and d != stories]
+    def foreign_dirs(self, root: Path) -> list[Path]:
+        stories = root / "stories"
+        in_spec = root == self.spec_dir
+        parents = [root, stories] if in_spec and _is_dir(stories) else [root]
+        skip = {stories, self.design_dir} if in_spec else set()
+        found = [d for p in parents for d in self.listing(p) if _is_dir(d) and d not in skip]
         return sorted(d for d in found if not d.name.startswith("."))
 
 
-def _present(path: Path) -> bool:
+def is_present(path: Path) -> bool:
     """A file, or a symlink that may dangle: reading it then reports a finding."""
     try:
         return path.is_file() or path.is_symlink()
@@ -726,10 +794,10 @@ def _is_dir(path: Path) -> bool:
         return False
 
 
-def _yaml_files(spec_dir: Path) -> Iterable[Path]:
-    """Every YAML file under the directory at any depth, skipping dot-names."""
-    for dirpath, dirs, names in os.walk(spec_dir):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
+def _yaml_files(root: Path, skip: Path | None = None) -> Iterable[Path]:
+    """Every YAML file under the directory at any depth, skipping dot-names and one directory."""
+    for dirpath, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and Path(dirpath, d) != skip]
         wanted = (n for n in names if n.endswith((".yaml", ".yml")) and not n.startswith("."))
         yield from (Path(dirpath) / name for name in wanted)
 

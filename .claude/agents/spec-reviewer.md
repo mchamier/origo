@@ -21,7 +21,7 @@ Give an independent semantic review of new or changed spec objects, so that Marc
 
 ## Inspect
 
-- Input: a git range or a list of IDs. The default is every uncommitted change under `spec/`: list files with `git status --porcelain -uall -- spec`, diff tracked files with `git diff HEAD -- spec`, and read untracked files whole.
+- Input: a git range or a list of IDs. The default is every uncommitted change under `spec/` and `docs/design/`: list files with `git status --porcelain -uall -- spec docs/design`, diff tracked files with `git diff HEAD -- spec docs/design`, and read untracked files whole.
 - Read the files the dispatch names. When it names none, read the objects in scope, their cited sources, `spec/vision.md` and the questions that affect them. Check the rest of `spec/` for duplicates and conflicts with `grep`, rather than reading it whole.
 
 ## Workflow
