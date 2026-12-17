@@ -5,13 +5,16 @@ import pytest
 from origo.model import (
     ID_PATTERN,
     ID_PREFIX,
+    MARKER_FIELDS,
     ObjectType,
     QuestionStatus,
     Status,
 )
-from origo.sphinx_config import needs_config
+from origo.sphinx_config import needs_config, option_types
 
 OPTIONS = {"source", "criticality", "significance", "kind", "want", "so_that", "implemented_by"}
+MARKER_OPTIONS = {"implemented_in", "verified_in"}
+OPTIONS = OPTIONS | MARKER_OPTIONS
 
 
 @pytest.mark.verifies("REQ_SPHINX_CONFIG_FROM_MODEL")
@@ -39,5 +42,17 @@ def test_needs_config_derives_from_model():
     assert set(fields) == OPTIONS
     array = {"type": "array", "items": {"type": "string"}}
     assert fields.pop("implemented_by") == {"schema": array}
+    assert fields.pop("implemented_in") == {"schema": array}
+    assert fields.pop("verified_in") == {"schema": array}
     assert all(spec == {"schema": {"type": "string"}} for spec in fields.values())
     assert config["needs_id_regex"] == ID_PATTERN
+
+
+@pytest.mark.verifies("REQ_SPHINX_CONFIG_FROM_MODEL")
+def test_marker_fields_are_arrays():
+    config = needs_config()
+    array = {"schema": {"type": "array", "items": {"type": "string"}}}
+    for name in MARKER_FIELDS.values():
+        assert config["needs_fields"][name] == array
+        assert name not in config["needs_links"]
+        assert name not in option_types()

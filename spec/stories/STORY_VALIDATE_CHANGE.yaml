@@ -130,8 +130,9 @@
   description: >-
     Each finding has a rule, a severity (error or warning) and a message. The rules are
     missing-spec-dir, missing-project, encoding, yaml-syntax, file-shape, schema,
-    vision-block, file-placement, duplicate-id, link-target, parent-cycle and
-    implemented-by, all errors, and unexpected-file, a warning.
+    vision-block, file-placement, duplicate-id, link-target, parent-cycle, implemented-by
+    and marker-target, all errors, and unexpected-file, code-ahead-of-design and
+    marker-scan, warnings.
 
     When a finding concerns an object, it also has the object ID and the 1-based line on
     which its item starts, which for an item written as "- id: X" is that line. An item
@@ -139,7 +140,11 @@
     that is not a mapping, have no object ID but still have the line of their item. When a
     finding concerns a section of vision.md, the object is the section ID. Every path is
     relative to the project root (REQ_VALIDATE_CLI); with the default spec directory,
-    vision.md is spec/vision.md.
+    vision.md is spec/vision.md. A marker finding (REQ_RULE_MARKER_TARGETS,
+    REQ_RULE_CODE_AHEAD_OF_DESIGN) concerns a line of a file outside the spec, not an
+    object: it has that file's path and the marker's line, and no object ID. A
+    marker-scan warning (REQ_MARKER_SCAN_SCOPE) concerns the project root: its path is .,
+    and it has no line and no object ID.
 
     A file or block that does not parse gives one yaml-syntax finding, and its forbidden
     features are not examined. A yaml-syntax finding points at the line where parsing
@@ -168,7 +173,9 @@
   parent: STORY_VALIDATE_CHANGE
   status: approved
   source: "Marcin, 2026-11-13, persona review re-check, for the finding at the opening line
-    of an HTML comment that hides an opener; the rest: AI proposal"
+    of an HTML comment that hides an opener; Marcin, 2026-12-16, mark-code review gate
+    (OQ_MARK_CODE_EDGE_CASES), for the marker-scan warning at the project root; the rest:
+    AI proposal"
   acceptance:
     - given: a link-target finding for REQ_A at spec/stories/STORY_A.yaml line 7, with the
         message "parent 'STORY_B' does not exist"
@@ -192,7 +199,10 @@
     - a vision-block finding for an unclosed block points at the line of its opener
     - a missing key in a block, such as kind, gives a finding that names the vision.md path,
       the section ID and the heading line
-  implemented_by: [src/origo/findings.py, src/origo/store.py, src/origo/rules/links.py]
+    - 'a marker-target finding at line 4 of src/a.py gives a text line that starts with
+      "src/a.py:4: error [marker-target] " and holds no object'
+    - 'a marker-scan warning gives a text line that starts with ".: warning [marker-scan] "'
+  implemented_by: [src/origo/findings.py, src/origo/store.py, src/origo/rules/links.py, src/origo/rules/markers.py]
 - id: REQ_LOAD_ERRORS_AS_FINDINGS
   type: req
   title: Load errors become findings and checking continues
@@ -218,18 +228,20 @@
     An item, which is an entry of a YAML file's top-level list or the top-level mapping of a
     typed unlisted file, or a block that is left out still counts as existing under its ID,
     in its file, for REQ_RULE_UNIQUE_IDS, REQ_RULE_FILE_PLACEMENT,
-    REQ_RULE_DESIGN_PLACEMENT, REQ_RULE_LINK_TARGETS and REQ_RULE_PARENT_ACYCLIC, whatever
-    finding left it out, when its YAML parsed as a mapping and its id matches the ID pattern
-    of REQ_ID_FORMAT. That includes an object or section with a schema finding, and the
-    items of a typed unlisted file with its file-placement error (REQ_SPEC_LAYOUT). A parent
-    chain through a left-out req follows its parent when that parsed as an ID, and a chain
-    that meets a left-out req whose parent is not a valid ID stops there and gives no
-    finding. A link to it is not checked against its type or kind. For file placement it
-    counts under the type it declares when that type is one of the model's types, and
-    otherwise, when its type is missing or is another value, under the type its ID prefix
-    names, so one typo gives one finding. A block with a vision-block finding is not read as
-    YAML, and a file with an encoding or yaml-syntax finding has no items, so both count for
-    nothing.
+    REQ_RULE_DESIGN_PLACEMENT, REQ_RULE_LINK_TARGETS, REQ_RULE_PARENT_ACYCLIC and
+    REQ_RULE_MARKER_TARGETS, whatever finding left it out, when its YAML parsed as a
+    mapping and its id matches the ID pattern of REQ_ID_FORMAT. That includes an object or
+    section with a schema finding, and the items of a typed unlisted file with its
+    file-placement error (REQ_SPEC_LAYOUT). A parent chain through a left-out req follows
+    its parent when that parsed as an ID, and a chain that meets a left-out req whose
+    parent is not a valid ID stops there and gives no finding. A link or a marker that
+    names it is not checked against its type or kind. For file placement it counts under
+    the type it declares when that type is one of the model's types, and otherwise, when
+    its type is missing or is another value, under the type its ID prefix names, so one
+    typo gives one finding. A block with a vision-block finding is not read as YAML, and a
+    file with an encoding or yaml-syntax finding has no items, so both count for nothing;
+    what a marker that names a missing ID gives while such a file exists is
+    REQ_RULE_MARKER_TARGETS's rule.
   parent: STORY_VALIDATE_CHANGE
   status: approved
   source: "Marcin, 2026-11-13, persona review re-check, for left-out objects and sections
@@ -274,7 +286,7 @@
       file-placement error and no link-target finding
     - a listed story file with a yaml-syntax finding has no items, so it gives no
       file-placement finding for a missing story and no other finding
-  implemented_by: [src/origo/store.py, src/origo/rules/structure.py]
+  implemented_by: [src/origo/store.py, src/origo/rules/structure.py, src/origo/rules/markers.py]
 - id: REQ_RULE_UNIQUE_IDS
   type: req
   title: An ID used twice is an error

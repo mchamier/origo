@@ -155,11 +155,14 @@ id: VISION_TRACE_TO_CODE
 kind: outcome
 status: proposed_by_ai
 source: Marcin, 2026-11-09, goals-layer brainstorm; origo_goal.md §1, §2, §4 G6, §10;
-  Marcin, 2026-11-10, vision-document brainstorm
+  Marcin, 2026-11-10, vision-document brainstorm; the sentence on code and tests linking
+  through the design layer, AI wording of the M1 design (Marcin, 2026-12-11, M1 brainstorm)
 -->
 One source of truth connects the author's intent with what was built. Stories cite the
-outcome sections of the vision they serve, requirements refine the stories, and code and
-tests link to the requirements they implement and verify. The links work in both directions:
+outcome sections of the vision they serve, requirements refine the stories, components
+satisfy the requirements and design units make up the components; code links to the design
+units it implements, and tests to the stories, requirements, components and design units
+they verify. The links work in both directions:
 from a vision section down to code, and from code or a test back up to the vision it serves.
 Spec and code otherwise drift apart unnoticed, so a change to an object marks the objects
 that depend on it as suspect, and they return for review.

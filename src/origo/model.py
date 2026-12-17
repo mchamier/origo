@@ -99,6 +99,15 @@ LINK_TARGETS: dict[tuple[str, ObjectType], frozenset[ObjectType]] = {
     ("satisfies", ObjectType.ARCH): frozenset({ObjectType.REQ}),
     ("part_of", ObjectType.DESIGN): frozenset({ObjectType.ARCH}),
 }
+# The marker table, defined once: the verb of a code marker, the types of the objects it may name,
+# and the key under which an object lists the places that carry the marker.
+IMPLEMENTS = "implements"
+VERIFIES = "verifies"
+MARKER_TARGETS: dict[str, frozenset[ObjectType]] = {
+    IMPLEMENTS: frozenset({ObjectType.DESIGN}),
+    VERIFIES: frozenset({ObjectType.STORY, ObjectType.REQ, ObjectType.ARCH, ObjectType.DESIGN}),
+}
+MARKER_FIELDS: dict[str, str] = {IMPLEMENTS: "implemented_in", VERIFIES: "verified_in"}
 _ID_RE = re.compile(ID_PATTERN)
 
 

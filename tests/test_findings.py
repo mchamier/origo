@@ -19,14 +19,18 @@ from origo.store import load_spec
 RULES = {
     "missing-spec-dir", "missing-project", "encoding", "yaml-syntax", "file-shape", "schema",
     "vision-block", "file-placement", "duplicate-id", "link-target", "parent-cycle",
-    "implemented-by", "unexpected-file",
+    "implemented-by", "unexpected-file", "marker-scan", "marker-target", "code-ahead-of-design",
 }  # fmt: skip
 
 
 @pytest.mark.verifies("REQ_FINDING_FORMAT")
 def test_rule_names_and_severities(tmp_path):
     assert set(RULE_SEVERITY) == RULES
-    assert {r for r, s in RULE_SEVERITY.items() if s is Severity.WARNING} == {"unexpected-file"}
+    assert {r for r, s in RULE_SEVERITY.items() if s is Severity.WARNING} == {
+        "unexpected-file",
+        "marker-scan",
+        "code-ahead-of-design",
+    }
     with pytest.raises(ValueError):
         Finding("file-encoding", Severity.ERROR, "x", Location(tmp_path))
     with pytest.raises(ValueError):

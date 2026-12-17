@@ -1,5 +1,8 @@
 """Paths and raw-YAML readers for origo's own spec, shared by the tests."""
 
+import os
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -85,3 +88,54 @@ DESIGNED = {
     ARCH_FILE: arch("ARCH_A", "[REQ_A]"),
     "../docs/design/ARCH_A.yaml": design("DESIGN_A", "ARCH_A"),
 }
+
+
+def marker(verb: str, *ids: str) -> str:
+    """The text of a code marker, built so that this source holds none the scan could read."""
+    return f"origo{':'} {verb} {', '.join(ids)}"
+
+
+def git(root: Path, *args: str, check: bool = True) -> str:
+    """Stdout of git in root, with a fixed identity and none of the GIT_ variables a hook sets."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env |= {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }  # not the developer's config
+    command = ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args]
+    done = subprocess.run(command, cwd=root, env=env, check=check, capture_output=True, text=True)
+    return done.stdout
+
+
+def git_init(root: Path) -> None:
+    """Create root if needed and make it a repository on the branch main."""
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "init", "-q", "-b", "main")
+
+
+def _lines(size: int, at: dict[int, str]) -> str:
+    """A file of `size` lines that holds the given text at the given line numbers, else blank."""
+    return "".join(f"{at.get(number, '')}\n" for number in range(1, size + 1))
+
+
+def write_marked(make_spec: Callable[..., Path], more: bool = True) -> Path:
+    """DESIGNED in a repository with src/a.py implementing DESIGN_A (line 3) and tests/test_a.py
+    verifying REQ_A (line 5); with `more`, also DESIGN_A at line 9 of it and tests/test_b.py
+    verifying ARCH_A (line 2). Returns the spec directory."""
+    spec_dir = make_spec(DESIGNED)
+    root = spec_dir.parent
+    git_init(root)
+    test_a = {1: "import pytest", 5: '@pytest.mark.verifies("REQ_A")', 6: "def test_a(): pass"}
+    if more:
+        test_a[9] = "# " + marker("verifies", "DESIGN_A")
+    files = {
+        "src/a.py": _lines(3, {3: "# " + marker("implements", "DESIGN_A")}),
+        "tests/test_a.py": _lines(9 if more else 6, test_a),
+    }
+    if more:
+        test_b = {1: "import pytest", 2: '@pytest.mark.verifies("ARCH_A")', 3: "def test_b(): pass"}
+        files["tests/test_b.py"] = _lines(3, test_b)
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return spec_dir

@@ -5,6 +5,7 @@ sphinx-needs. The generated pages never write `.. role::`, because the need type
 over that directive's name.
 """
 
+import os
 from pathlib import Path
 
 from origo.model import ObjectType
@@ -31,8 +32,20 @@ def index_rst() -> str:
     return "\n".join([table, *imports])
 
 
+def _topmost_new(out_dir: Path) -> Path | None:
+    """The highest of out_dir and its parents that does not exist, or None when out_dir does."""
+    top = None
+    for path in (out_dir.absolute(), *out_dir.absolute().parents):
+        if path.exists():
+            break
+        top = path
+    return top
+
+
 def write_project(spec: Spec, out_dir: Path) -> None:
     assert spec.project is not None, "compile only a spec with no error finding"
+    out_dir = Path(os.path.abspath(out_dir))  # `build/../out` must not create `build/`
+    top = _topmost_new(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     texts = {
         "needs.json": dumps_needs_json(spec),
@@ -41,6 +54,8 @@ def write_project(spec: Spec, out_dir: Path) -> None:
     }
     for name, text in texts.items():
         (out_dir / name).write_text(text, encoding="utf-8")
+    if top is not None:
+        (top / ".gitignore").write_text("*\n", encoding="utf-8")
 
 
 def remove_project(out_dir: Path) -> None:

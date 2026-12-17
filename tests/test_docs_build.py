@@ -84,6 +84,20 @@ def test_design_links_on_the_site(browse_site):
     assert "ARCH_BOOKING" in _line(unit, "part_of: ")
 
 
+@pytest.mark.verifies("REQ_COMPILE_MARKER_OPTIONS", "STORY_BROWSE_SPEC", "STORY_MARK_CODE")
+def test_marker_options_on_the_site(browse_site):
+    status, result, text, _, _ = browse_site
+    assert status == 0
+    assert result.returncode == 0, result.stderr
+    design = need_block(text, "DESIGN_CALENDAR_SYNC").splitlines()
+    assert "implemented_in: src/calendar.py:1" in design
+    assert "verified_in: tests/test_booking.py:2" in design
+    req = need_block(text, "REQ_NO_DOUBLE_BOOKING")
+    assert "verified_in: tests/test_booking.py:1" in req.splitlines()
+    assert not any(line.startswith("implemented_in:") for line in req.splitlines())
+    assert "TEST_DOUBLE_BOOKING" in _line(req, "verified_by: ")
+
+
 def _line(block: str, prefix: str) -> str:
     return "\n".join(line for line in block.splitlines() if line.startswith(prefix))
 

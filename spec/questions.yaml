@@ -158,10 +158,36 @@
     objects are authored in the spec, or harvested from the test code later. Recommendation
     for now is to keep markers and decide when drift detection is designed. The answer
     also decides how test code links to components and design units (REQ_DESIGN_LINKS).
-  status: open
+    The M1 brainstorm decided it on 2026-12-11, together with how code links to design
+    units (OQ_DESIGN_LAYER).
+  status: resolved
+  source: "Marcin, 2026-12-11, M1 brainstorm (approach A); the pytest marker and authored
+    test objects: AI calls approved with the design; the alternatives, their reasons and
+    the rationale after its first sentence: AI proposal"
+  resolution: Test code links to what it verifies, at every level, through verifies markers
+    in the code - a comment marker in any language, and in Python the pytest marker
+    @pytest.mark.verifies, which origo's tests already carry (STORY_MARK_CODE). A marker
+    may name a story, a requirement, a component or a design unit (REQ_RULE_MARKER_TARGETS).
+    origo computes the reverse link on every read and never stores it, so each of these
+    objects shows the test code that verifies it (REQ_QUERY_CODE_LOCATIONS). Test objects
+    are not harvested from code. Authored test objects stay for tests that are not code,
+    such as a manual check, and keep their targets, story and req (REQ_DESIGN_LINKS).
+  alternatives:
+    - Test objects harvested from the test code into the spec (rejected 2026-12-11 with
+      approach A, not offered on its own; two stored copies of one link drift apart, as
+      approach C of OQ_DESIGN_LAYER would)
+    - Markers that name requirements only (rejected 2026-12-11 with the M1 design, whose
+      tests verify every level, not offered on its own; components and design units need
+      tests too)
+  rationale: Marcin chose approach A in the M1 brainstorm - one stored truth in the code, in
+    any language, with the reverse link computed, so both directions can be navigated and
+    nothing drifts. Authored test objects cannot name components or design units
+    (REQ_DESIGN_LINKS), so test code links to them itself. origo's tests already carry
+    pytest markers, so they count without a change.
   affects: [STORY_SEE_CODE_AND_TESTS, STORY_IMPLEMENT_STORY, STORY_REFINE_STORY,
     REQ_QUERY_TREE, REQ_QUERY_CONTEXT, STORY_BROWSE_SPEC, REQ_COMPILE_NEEDS_JSON,
-    STORY_RECORD_DESIGN, REQ_DESIGN_LINKS]
+    STORY_RECORD_DESIGN, REQ_DESIGN_LINKS, STORY_MARK_CODE, REQ_MARKER_PYTEST,
+    REQ_QUERY_CODE_LOCATIONS, REQ_QUERY_TREE_MARKERS]
 - id: OQ_ID_STYLE
   type: open_question
   title: Which ID style do interview-generated specs use?
@@ -571,7 +597,8 @@
   type: open_question
   title: How do query commands behave on a spec with errors, and which tests do they show?
   status: resolved
-  source: "Marcin, 2026-12-08, persona-review gate dialog; wording: AI proposal"
+  source: "Marcin, 2026-12-08, persona-review gate dialog; tests linked by markers: Marcin,
+    2026-12-11, M1 brainstorm (OQ_TEST_LINKING); wording: AI proposal"
   resolution: "A finding blocks a query only when it touches the slice: it names or lies
     inside an object that would be printed, or it is a file-level finding (`yaml-syntax`,
     `file-shape`, or a finding that a file is not valid UTF-8) on a file that holds such an
@@ -579,17 +606,24 @@
     prints the blocking findings to stderr, nothing to stdout, and exits with status 1.
     Other findings do not block: the output is printed, stderr gets the one line `<n>
     error(s) elsewhere; run origo validate`, and the exit status is 0. Warnings never block
-    and are not printed. origo tree and origo context show the `test` objects of the spec;
-    tests linked by pytest markers wait for OQ_TEST_LINKING."
+    and are not printed. origo tree and origo context show the `test` objects of the spec,
+    and the test code whose markers verify their objects (REQ_QUERY_CODE_LOCATIONS,
+    REQ_QUERY_TREE_MARKERS)."
   alternatives:
     - Refuse on any error, like origo compile (rejected 2026-12-08)
     - Answer from what loaded and exit 1 on any error (rejected 2026-12-08)
     - Leave tests out until OQ_TEST_LINKING is resolved (rejected 2026-12-08)
-  rationale: Marcin chose the blocking rule and the test rule in the gate dialog and stated
-    no further reason. The AI reviewers, three personas, found that refusing on any error
-    pushes agents back to whole files mid-edit, against principle 8, and that origo's own
-    spec holds no test objects yet.
-  affects: [REQ_QUERY_ERRORS, REQ_QUERY_TREE, REQ_QUERY_CONTEXT]
+    - Show only the test objects of the spec, with tests linked by pytest markers waiting
+      for OQ_TEST_LINKING, because that question was open (decided Marcin, 2026-12-08,
+      persona-review gate dialog; superseded 2026-12-11, M1 brainstorm, recorded
+      2026-12-16, by the resolution of OQ_TEST_LINKING)
+  rationale: Marcin chose the blocking rule and the 2026-12-08 test rule in the gate dialog
+    and stated no further reason; the current test rule follows his M1 brainstorm decision
+    (OQ_TEST_LINKING). The AI reviewers, three personas, found that refusing on any error
+    pushes agents back to whole files mid-edit, against principle 8, and, for the
+    2026-12-08 test rule, that origo's own spec holds no test objects yet.
+  affects: [REQ_QUERY_ERRORS, REQ_QUERY_TREE, REQ_QUERY_CONTEXT, REQ_QUERY_CODE_LOCATIONS,
+    REQ_QUERY_TREE_MARKERS]
 - id: OQ_VALIDATE_CHANGE_EDGE_CASES
   type: open_question
   title: How do origo validate and its rules handle the points that the 2026-12-09 persona
@@ -748,13 +782,17 @@
     so_that, actor or significance (caught in review in M0), an outcome section that no
     story cites (OQ_VISION_COVERAGE) and the open questions (OQ_OPEN_QUESTIONS_REPORT).
     The design layer (STORY_RECORD_DESIGN) adds a requirement that no component satisfies
-    and a component without design units, which origo validate does not report. Open is
+    and a component without design units, which origo validate does not report. Code
+    markers (STORY_MARK_CODE) add a design unit without code or tests, and markers whose
+    typo leaves a unit or a requirement unlinked show only this way
+    (OQ_MARK_CODE_EDGE_CASES). A marker names one line and claims no extent, so code
+    without a marker is not defined yet. Open is
     whether the report is part of origo validate, as info lines that never fail
     it, or its own command. Recommendation is its own command, origo gaps, so that
     validate keeps its exit status and output contract (REQ_VALIDATE_CLI).
   status: open
   affects: [VISION_TRUSTED_SPEC, STORY_VALIDATE_CHANGE, STORY_DESCRIBE_APP,
-    OQ_VISION_COVERAGE, OQ_OPEN_QUESTIONS_REPORT, STORY_RECORD_DESIGN]
+    OQ_VISION_COVERAGE, OQ_OPEN_QUESTIONS_REPORT, STORY_RECORD_DESIGN, STORY_MARK_CODE]
 - id: OQ_APPROVAL_CHECK
   type: open_question
   title: Can a check tell an approval by a human from one set by an AI?
@@ -865,9 +903,16 @@
     the root itself (.) included, and it accepts a file that git does not track, which
     exists on one machine and is missing in a clone. The project root is the parent of the
     spec directory, so code beside a nested spec cannot be named. Recommendation for M1 is
-    files only, tracked by git, with the symbol checked for Python files.
+    files only, tracked by git, with the symbol checked for Python files. Markers
+    (STORY_MARK_CODE) raise none of the first three points. A marker names IDs, not a path
+    or a symbol, and it lives in the code it marks, read only from the files git lists,
+    tracked or untracked and not ignored (REQ_MARKER_SCAN_SCOPE), so code that a clone
+    lacks takes its markers with it; findings on the markers of an untracked file appear
+    only where that file exists. Like
+    implemented_by, markers are read only under the project root. The question stays open
+    for implemented_by, as long as OQ_RETIRE_IMPLEMENTED_BY keeps it.
   status: open
-  affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, VISION_TRACE_TO_CODE]
+  affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, VISION_TRACE_TO_CODE, STORY_MARK_CODE]
 - id: OQ_EDIT_HOOK_COVERAGE
   type: open_question
   title: Should the edit hook catch the agent changes it misses in M0?
@@ -876,9 +921,15 @@
     the background makes after its tool call returns; and a change that adds or removes
     only a broken link, which the fingerprint of regular files does not see.
     Recommendation is one fingerprint per session, compared at every tool call, that
-    records links by their target.
+    records links by their target. Markers (STORY_MARK_CODE) add a fourth case. An agent's
+    edit of code that breaks a marker is not validated by the hook, which reacts only to
+    changes under spec/ and docs/design/; make check and the pre-commit hook catch it. A
+    spec edit that breaks a marker, such as one that removes a design unit that code
+    implements, is caught, since the hook validates the whole spec, and so returns marker
+    errors in code too. Whether the hook should also react to code edits belongs to this
+    question.
   status: open
-  affects: [REQ_VALIDATE_ON_EDIT]
+  affects: [REQ_VALIDATE_ON_EDIT, REQ_RULE_MARKER_TARGETS]
 - id: OQ_COMPILE_FOREIGN_FILES
   type: open_question
   title: May origo compile overwrite or remove files in OUT_DIR that it did not write?
@@ -891,7 +942,7 @@
     overwrites or removes only marked files, and refuses with exit status 1 when an
     unmarked file is in the way or OUT_DIR is not a directory.
   status: open
-  affects: [REQ_COMPILE_PROJECT]
+  affects: [REQ_COMPILE_PROJECT, REQ_COMPILE_OUTPUT_IGNORED]
 - id: OQ_QUERY_ERRORS_GAPS
   type: open_question
   title: Should a query on a broken spec say more than unknown ID?
@@ -1092,3 +1143,71 @@
   source: "Marcin, 2026-12-14, record-design final branch review (record as open for M2);
     the description and the options: AI proposal"
   affects: [REQ_DESIGN_DIRECTORY, REQ_DESIGN_UNLISTED_FILES]
+- id: OQ_MARK_CODE_EDGE_CASES
+  type: open_question
+  title: How do code markers behave at the points that the 2026-12-16 persona review of
+    STORY_MARK_CODE found open?
+  description: On 2026-12-16 three personas, a requirements analyst, a skeptic and an
+    expert in V-model traceability between design, code and tests (ASPICE SWE.3 to SWE.6,
+    Sphinx-Needs, git file listing and pytest markers), reviewed STORY_MARK_CODE, its nine
+    requirements and the approved requirements it changes before Marcin's approval. Seven
+    findings needed his decision. A yaml-syntax slip in one story file left every marker
+    that names its objects without a target, about 190 marker-target errors in origo's own
+    tests for one typo. A git that fails inside a repository, as under dubious ownership
+    in a CI container, switched the marker check off without a trace, as the M1 design
+    said. Any decorator that called an attribute named verifies counted, from any library,
+    while pytest's pytestmark and pytest.param marks did not. The .gitignore of compile
+    output covered OUT_DIR but not the site beside it. Every listed file was read whole on
+    every run, binary files included. The design said a line counts only when every ID
+    matches, while a line may hold two markers. A typo in a marker loses its link without
+    a finding.
+  status: resolved
+  source: "Marcin, 2026-12-16, mark-code review gate dialog; wording: AI proposal"
+  resolution: "(1) While a spec file has a yaml-syntax or encoding finding, a marker that
+    names an ID which no object or left-out item holds gives no marker-target error; a
+    marker that names an object of a type its verb does not accept still gives one
+    (REQ_RULE_MARKER_TARGETS). (2) When the project root lies in a git repository, with a
+    .git entry at the root or above it, and git is missing, fails or does not finish within
+    30 seconds, the scan reads no marker and gives one marker-scan warning at the project
+    root; outside a repository it stays silent (REQ_MARKER_SCAN_SCOPE,
+    REQ_FINDING_FORMAT). (3) Every call of mark.verifies in a .py file is a verifies
+    marker, as a decorator, in a pytestmark or in the marks of pytest.param, and a call of
+    another attribute named verifies is not (REQ_MARKER_PYTEST). (4) origo compile writes
+    its .gitignore into the topmost directory it creates, so the default build/ is covered
+    together with the site in it (REQ_COMPILE_OUTPUT_IGNORED). (5) A file with a NUL byte
+    in its first 8000 bytes is skipped as binary, without a finding
+    (REQ_MARKER_SCAN_SCOPE). (6) Each marker on a line counts on its own; one whose list
+    breaks the ID pattern does not void another (REQ_MARKER_SYNTAX). (7) A marker with a
+    typo, such as origo:verifies without a space, gives no finding in this branch; the gap
+    report shows what it leaves unlinked (REQ_MARKER_SYNTAX, OQ_GAP_REPORT)."
+  alternatives:
+    - A marker-target error for every marker whose ID may lie in a file that does not
+      parse, as link-target gives (rejected 2026-12-16)
+    - Every git failure treated as no repository, without a finding, as the M1 design said
+      (rejected 2026-12-16)
+    - Only decorators that call mark.verifies, with pytestmark and pytest.param left out
+      (rejected 2026-12-16)
+    - Every decorator that calls an attribute named verifies, with pytestmark left out, as
+      first written (rejected 2026-12-16)
+    - The .gitignore in OUT_DIR only, as first written (rejected 2026-12-16)
+    - No .gitignore, the compile output scanned until an exclusion mechanism comes in M2
+      (rejected 2026-12-16)
+    - Binary files and files over 1 MiB skipped (rejected 2026-12-16)
+    - Every listed file read whole, as first written (rejected 2026-12-16)
+    - A line names nothing when any token of any marker on it breaks the ID pattern
+      (rejected 2026-12-16)
+    - A near-miss warning for origo or the verb in another letter case, a missing space or
+      the verb without its s (rejected 2026-12-16 for this branch)
+  rationale: Marcin chose the recommended option for each point in the gate dialog and
+    stated no further reason. The reviewers found that origo's tests name the objects of
+    one story file about 190 times, so one typo would bury the agent in errors that it
+    might fix by deleting markers, while a spec that does not parse fails anyway; that git
+    exits under dubious ownership with the status it gives outside a repository, the usual
+    state of a CI checkout that another user owns; that pytest applies pytestmark and
+    pytest.param marks, so ignoring them made origo and pytest -m disagree, while another
+    library's verifies decorator broke validate; that sphinx-build writes its site beside
+    OUT_DIR; that binary files are the large ones git lists; and that the design's line
+    rule was written for one marker per line.
+  affects: [STORY_MARK_CODE, REQ_RULE_MARKER_TARGETS, REQ_LOAD_ERRORS_AS_FINDINGS,
+    REQ_MARKER_SCAN_SCOPE, REQ_FINDING_FORMAT, REQ_MARKER_PYTEST, REQ_COMPILE_OUTPUT_IGNORED,
+    OQ_COMPILE_FOREIGN_FILES, REQ_MARKER_SYNTAX, OQ_GAP_REPORT]

@@ -4,8 +4,9 @@ import json
 
 import pytest
 from support.browse import MINIMAL_ACTOR, write_browse
+from support.specs import marker, write_marked
 
-from origo.model import LINK_FIELDS
+from origo.model import LINK_FIELDS, MARKER_FIELDS
 from origo.needs_export import dumps_needs_json, literal, to_needs_json
 from origo.sphinx_config import CORE_FIELDS, option_types
 from origo.store import load_spec
@@ -80,12 +81,12 @@ def test_bodies_hold_every_part(tmp_path):
 def test_need_keys_and_json_types(tmp_path):
     _, needs = browse_needs(tmp_path)
     options = option_types()
-    allowed = {*CORE_FIELDS, "content", *LINK_FIELDS, *options}
+    allowed = {*CORE_FIELDS, "content", *LINK_FIELDS, *options, *MARKER_FIELDS.values()}
     assert "description" not in allowed
     for need in needs.values():
         assert set(need) <= allowed
         for key, value in need.items():
-            if key in LINK_FIELDS or key == "implemented_by":
+            if key in LINK_FIELDS or key in ("implemented_by", *MARKER_FIELDS.values()):
                 assert isinstance(value, list)
                 assert all(isinstance(item, str) for item in value)
             else:
@@ -126,3 +127,18 @@ def test_json_keeps_non_ascii(tmp_path):
     assert "zażółć" in text
     assert "Wizyty – O'Brien *demo*" in text
     assert json.loads(text)["project"] == "Wizyty – O'Brien *demo*"
+
+
+@pytest.mark.verifies("REQ_COMPILE_MARKER_OPTIONS", "REQ_COMPILE_NEEDS_JSON")
+def test_needs_carry_marker_locations(make_spec):
+    spec_dir = write_marked(make_spec)
+    (spec_dir.parent / "src/s.py").write_text("# " + marker("implements", "STORY_A") + "\n")
+    spec, _ = load_spec(spec_dir)
+    needs = to_needs_json(spec)["versions"]["0"]["needs"]
+    assert needs["DESIGN_A"]["implemented_in"] == ["src/a.py:3"]
+    assert needs["DESIGN_A"]["verified_in"] == ["tests/test_a.py:9"]
+    assert needs["REQ_A"]["verified_in"] == ["tests/test_a.py:5"]
+    assert "implemented_in" not in needs["REQ_A"]
+    assert not {"implemented_in", "verified_in"} & set(needs["STORY_A"])
+    again, _ = load_spec(spec_dir)
+    assert dumps_needs_json(spec) == dumps_needs_json(again)

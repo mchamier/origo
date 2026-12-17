@@ -8,7 +8,7 @@ Write the failing test first, see it fail for the expected reason, then write th
 
 ## Markers
 
-A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--strict-markers` is on, so the marker is registered in `pyproject.toml`. Meta-tests (for example `test_ai_tooling.py`) are never marked.
+A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--strict-markers` is on, so the marker is registered in `pyproject.toml`. A test may also be linked by a comment marker (`origo: verifies REQ_…`); the pytest marker is the form for Python. Marker text in a test is built only through `support.specs.marker()`, so no test source holds a line the scan reads. Meta-tests (for example `test_ai_tooling.py`) are never marked.
 
 ## Helpers
 
@@ -24,6 +24,9 @@ A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--
 
 - `make_spec` (fixture in `tests/conftest.py`): `make_spec(files, project=DEFAULT_PROJECT)` writes the files, keyed by path relative to `spec/` (`../docs/design/ARCH_A_EXAMPLE.yaml` writes into the design directory of the project), plus a `project.yaml` (none when `project` is None) under a fresh `tmp_path/project/spec` and returns that directory. Each call replaces the previous one, so a test may build several specs.
 - `support.specs.DEFAULT_PROJECT`: the text of a valid `project.yaml`.
+- `support.specs.marker(verb, *ids)`: the text of a code marker. origo scans its own repository, so a test never writes marker text as a literal.
+- `support.specs.git(root, *args, check=True)` and `git_init(root)`: run git in `root` with a fixed identity, none of the `GIT_*` variables a hook sets and none of the developer's global or system git config (stdout back), and create a repository on `main`.
+- `support.specs.write_marked(make_spec, more=True)`: `DESIGNED` in a repository, with `src/a.py` whose line 3 implements the design unit and `tests/test_a.py` whose line 5 verifies the requirement (STORY_MARK_CODE's acceptance project); with `more`, also line 9 of `tests/test_a.py` verifying the unit and `tests/test_b.py` verifying the component at line 2. Returns the spec directory.
 - `support.specs.arch(aid, satisfies, **changes)` and `design(did, part_of, **changes)`: one `arch` or `design` item as YAML text, built like `req`: title T, status approved, the link written as given (`"[REQ_A_EXAMPLE]"`, `"ARCH_A_EXAMPLE"`).
 - the constants in `support.specs` for the design directory: the `make_spec` key of `docs/design/architecture.yaml`, and `DESIGNED`, which is `MINIMAL` plus one component (satisfying the req of `MINIMAL`) and one unit of it in its design file. `tests/test_query.py` keeps its own `DESIGNED` (two satisfied requirements, built on its query fixture).
 - `support.specs.section(sid, kind="outcome")`: one `vision.md` section of seven lines, the heading, a blank line and a block ending in `-->`, with an empty body. Tests concatenate sections to build a `vision.md`.

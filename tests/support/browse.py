@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from support.specs import MINIMAL
+from support.specs import MINIMAL, git_init, marker
 
 VISION_MD = """\
 ## Demo outcome – zażółć
@@ -138,8 +138,11 @@ HEADER = re.compile(
 def write_browse(root: Path) -> Path:
     """Write BROWSE under root/spec, BROWSE_DESIGN and the two cited code files under root.
 
-    Return the spec dir.
+    Make root a repository; src/calendar.py implements DESIGN_CALENDAR_SYNC, and
+    tests/test_booking.py verifies REQ_NO_DOUBLE_BOOKING (line 1) and DESIGN_CALENDAR_SYNC
+    (line 2). Return the spec dir.
     """
+    git_init(root)
     spec_dir = root / "spec"
     files = {**{f"spec/{name}": text for name, text in BROWSE.items()}, **BROWSE_DESIGN}
     for name, text in files.items():
@@ -149,6 +152,15 @@ def write_browse(root: Path) -> Path:
     for code in ("src/booking.py", "src/calendar.py"):
         (root / code).parent.mkdir(parents=True, exist_ok=True)
         (root / code).write_text("", encoding="utf-8")
+    (root / "src/calendar.py").write_text(
+        "# " + marker("implements", "DESIGN_CALENDAR_SYNC") + "\n", encoding="utf-8"
+    )
+    (root / "tests").mkdir(exist_ok=True)
+    (root / "tests/test_booking.py").write_text(
+        "# " + marker("verifies", "REQ_NO_DOUBLE_BOOKING") + "\n"
+        "# " + marker("verifies", "DESIGN_CALENDAR_SYNC") + "\n",
+        encoding="utf-8",
+    )
     return spec_dir
 
 

@@ -140,8 +140,9 @@
     A component satisfies requirements, never a story directly, and a design unit reaches
     requirements only through its component. The name satisfies, removed together with
     the feature type (OQ_GOAL_LAYER), is reused here for a new link. Authored test objects
-    keep their targets, req and story; how test code links to components and design units
-    waits for OQ_TEST_LINKING. Everything REQ_LINK_TYPES says about the table holds for
+    keep their targets, req and story; test code verifies components and design units, as
+    it verifies stories and requirements, through markers (REQ_RULE_MARKER_TARGETS,
+    OQ_TEST_LINKING). Everything REQ_LINK_TYPES says about the table holds for
     both rows, and that each target exists and has an allowed type is checked by
     REQ_RULE_LINK_TARGETS.
   parent: STORY_RECORD_DESIGN
@@ -149,8 +150,9 @@
   status: approved
   implemented_by: [src/origo/model.py]
   source: "Marcin, 2026-12-11, M1 brainstorm, for components and design units linked to
-    requirements and to each other; Marcin, 2026-12-11, record-design review gate, for no
-    satisfies on design units (OQ_RECORD_DESIGN_EDGE_CASES); the field names, targets,
+    requirements and to each other, and for test code linked to them through markers
+    (OQ_TEST_LINKING); Marcin, 2026-12-11, record-design review gate, for no satisfies on
+    design units (OQ_RECORD_DESIGN_EDGE_CASES); the field names, targets,
     cardinalities, incoming titles, acceptance and failure_cases: AI proposal"
   acceptance:
     - given: the model's link table

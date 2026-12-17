@@ -32,7 +32,7 @@ Pattern, matched by the whole ID: `^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|D
 
 - The prefix is fixed per type: vision `VISION`, role `ROLE`, story `STORY`, screen `SCREEN`, req `REQ`, test `TEST`, open_question `OQ`, arch `ARCH`, design `DESIGN`.
 - origo uses semantic names.
-- IDs ending in `_EXAMPLE` are placeholders in documentation and are never real objects; this is a convention, not a model rule.
+- IDs ending in `_EXAMPLE` are placeholders in documentation and are never real objects; this is a convention, not a model rule. No comment marker names such an ID (REQ_MARKER_SYNTAX).
 
 ## vision.md
 

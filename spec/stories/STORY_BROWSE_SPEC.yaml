@@ -24,10 +24,11 @@
       when: the reader looks for any object or vision section of the spec
       then: it has a need on the site, and each of its links shows at both ends, under the
         link field's name at the source and under its incoming title at the target
-    - given: a spec with a test object that verifies a req
+    - given: a spec with a test object that verifies a req, and test code whose marker
+        verifies the same req
       when: the reader opens the req's need on the site
-      then: the test object shows there through the verified_by link; tests linked only by
-        pytest markers wait for OQ_TEST_LINKING
+      then: the test object shows there through the verified_by link, and the location of
+        the test code under verified_in (REQ_COMPILE_MARKER_OPTIONS)
   failure_cases:
     - a spec with an error finding is not compiled, and no site is built from an older
       compile of it
@@ -84,8 +85,9 @@
     core field or a field or link that the configuration of REQ_SPHINX_CONFIG_FROM_MODEL
     declares. A need carries its ID, type, title and status; its links under the origo field
     names, each as a JSON array, parent included; the options of
-    REQ_SPHINX_CONFIG_FROM_MODEL that the object sets, with implemented_by as an array of
-    strings and the others as strings; and its body in the content field, with no
+    REQ_SPHINX_CONFIG_FROM_MODEL that the object sets or that its computed keys fill
+    (REQ_COMPILE_MARKER_OPTIONS), with implemented_by, implemented_in and verified_in as
+    arrays of strings and the others as strings; and its body in the content field, with no
     description key. A section's need has type vision, its heading text as title, and the
     options source and kind; its body is the section body verbatim as a literal block, or
     empty when the section body is empty. Any other need's body holds its description, its
@@ -133,9 +135,11 @@
     and QuestionStatus, open and resolved included; the ID pattern of REQ_ID_FORMAT; and the
     options, each with an explicit JSON type. The options are the model's attributes that
     are neither need core fields (id, type, title, status and the body), link fields, nor
-    body parts: source, criticality, significance, kind, want, so_that and implemented_by.
-    implemented_by is an array of strings and every other option a string. This is the one
-    list of options; REQ_COMPILE_NEEDS_JSON refers to it."
+    body parts: source, criticality, significance, kind, want, so_that and implemented_by;
+    and the computed keys of the model's marker table (REQ_RULE_MARKER_TARGETS),
+    implemented_in and verified_in. implemented_by, implemented_in and verified_in are
+    arrays of strings and every other option a string. This is the one list of options;
+    REQ_COMPILE_NEEDS_JSON refers to it."
   parent: STORY_BROWSE_SPEC
   implemented_by:
   - src/origo/sphinx_config.py
@@ -150,9 +154,10 @@
         are the eight ID link fields with the incoming titles of REQ_LINK_TYPES and
         REQ_DESIGN_LINKS, its statuses
         are every value of Status and QuestionStatus, its ID regex is ID_PATTERN, and its
-        options are exactly the seven named, with implemented_by an array of strings
+        options are exactly the nine named, with implemented_by, implemented_in and
+        verified_in arrays of strings
   failure_cases:
-    - implemented_by is an option, not a link
+    - implemented_by, implemented_in and verified_in are options, not links
     - a status that is in neither Status nor QuestionStatus is not in the configuration
     - a Sphinx build with this configuration logs no configuration or deprecation warning
 - id: REQ_DOCS_BUILD_CLEAN

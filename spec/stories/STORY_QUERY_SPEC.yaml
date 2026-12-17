@@ -30,11 +30,12 @@
   type: req
   title: origo show prints one object by ID
   description: "`origo show ID [SPEC_DIR]` prints the object with that ID as one YAML
-    mapping in the model's field order, `source` included. Only fields that are set are
-    printed. The list-valued fields of the link table, `implemented_by` included, always
-    print as lists, also when the file holds a single scalar, and `parent` and `part_of`
-    print as one ID. A vision section prints the keys `id`,
-    `type: vision`, `kind`, `status`, `source` when set, `title` and `body`, in that order.
+    mapping in the model's field order, `source` included, followed by the computed keys of
+    REQ_QUERY_CODE_LOCATIONS. Only fields that are set are printed. The list-valued fields
+    of the link table, `implemented_by` included, always print as lists, also when the
+    file holds a single scalar, and `parent` and `part_of` print as one ID. A vision
+    section prints the keys `id`, `type: vision`, `kind`, `status`, `source` when set,
+    `title` and `body`, in that order.
     SPEC_DIR defaults to `spec`, as for `origo validate`."
   parent: STORY_QUERY_SPEC
   status: approved
@@ -60,7 +61,8 @@
   type: req
   title: origo tree prints the links around one object
   description: "`origo tree ID [SPEC_DIR]` prints one line per object in the line format
-    of REQ_QUERY_LIST, with two spaces of indent per level. For a story, requirement or
+    of REQ_QUERY_LIST, and one line per code location in the form of
+    REQ_QUERY_TREE_MARKERS, with two spaces of indent per level. For a story, requirement or
     test, level 0 holds the outcome sections the story cites, in their `vision.md` order,
     and then the story itself; the sections are what the story cites, not its parents. The
     story's tests come one level under the story, then its requirements. Under each
@@ -70,7 +72,8 @@
     order (REQ_QUERY_LIST). A test that verifies several objects appears under each of
     them, and so does a component that satisfies several requirements, with its design
     units; every line of the given ID ends with ` *`. The tests are the test objects in
-    the spec; tests linked by pytest markers wait for OQ_TEST_LINKING. For a component, the
+    the spec. An object's code locations, test code that verifies it included, come one
+    level under it, placed as REQ_QUERY_TREE_MARKERS says. For a component, the
     output is the tree of each story that the requirements it satisfies reach, in ID
     order, and for a design unit it is the output for its component. For a vision section,
     the section is at level 0 and the stories that cite it are one level under it, in ID
@@ -80,7 +83,8 @@
   parent: STORY_QUERY_SPEC
   status: approved
   source: "units under every requirement their component satisfies: Marcin, 2026-12-11,
-    record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); the rest: AI proposal"
+    record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); code and tests in the tree:
+    Marcin, 2026-12-11, M1 brainstorm (OQ_TEST_LINKING); the rest: AI proposal"
   implemented_by: [src/origo/query.py, src/origo/cli.py]
   acceptance:
     - given: "VISION_X (outcome, proposed_by_ai, heading Outcome X); STORY_A
@@ -135,12 +139,14 @@
     those components, in ID order; the test objects in the spec that verify the story or
     any of those requirements, in ID order; and every open question, open or
     resolved, whose `affects` names any item listed before the questions, sections
-    included, in ID order. ID order is defined in REQ_QUERY_LIST. Tests linked by pytest
-    markers wait for OQ_TEST_LINKING. The same spec gives byte-identical output."
+    included, in ID order. ID order is defined in REQ_QUERY_LIST. Each item therefore
+    carries the computed keys of REQ_QUERY_CODE_LOCATIONS, so the slice shows where code
+    implements its design units and where test code verifies its story, requirements,
+    components and design units. The same spec gives byte-identical output."
   parent: STORY_QUERY_SPEC
   status: approved
   source: "Marcin, 2026-12-11, M1 brainstorm, for the components and design units in a
-    story's context; the rest: AI proposal"
+    story's context and their code locations and tests; the rest: AI proposal"
   implemented_by: [src/origo/query.py, src/origo/cli.py]
   acceptance:
     - given: STORY_A citing VISION_X, REQ_A under it, REQ_B under REQ_A, TEST_A verifying
@@ -155,6 +161,13 @@
       when: "`origo context STORY_A` runs"
       then: it lists exactly VISION_X, STORY_A, REQ_A, REQ_B, ARCH_A, DESIGN_A, TEST_A,
         TEST_S, OQ_A, OQ_C and OQ_D, in that order
+    - given: "that spec in a git repository, with src/a.py whose line 3 is
+        `# origo: implements DESIGN_A` and tests/test_a.py whose line 2 is
+        `# origo: verifies REQ_B`"
+      when: "`origo context STORY_A` runs"
+      then: the item of DESIGN_A ends with implemented_in holding src/a.py:3, the item of
+        REQ_B ends with verified_in holding tests/test_a.py:2, and no other item has either
+        key
   failure_cases:
     - an ID of another type than story (REQ_QUERY_ERRORS)
 - id: REQ_QUERY_LIST

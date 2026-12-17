@@ -27,6 +27,7 @@ from ruamel.yaml.events import (
     SequenceStartEvent,
 )
 
+from origo.code_markers import Marker, scan_markers
 from origo.findings import RULE_SEVERITY, Finding, Location
 from origo.model import (
     ID_PATTERN,
@@ -89,6 +90,8 @@ class Spec:
     unread_files: tuple[Path, ...] = ()
     # Listed files whose top level is not a list: the file-shape finding stands for them.
     shapeless_files: tuple[Path, ...] = ()
+    # The markers of the project's code (REQ_MARKER_SCAN_SCOPE), sorted, none outside a repository.
+    markers: tuple[Marker, ...] = ()
 
     @property
     def design_dir(self) -> Path:
@@ -528,6 +531,7 @@ class _Load:
         self.design_dir = design_dir_of(spec_dir.parent)
         self.design_files: list[Path] = []
         self.listings: dict[Path, list[Path]] = {}
+        self.markers: tuple[Marker, ...] = ()
 
     def spec(self) -> Spec:
         return Spec(
@@ -539,6 +543,7 @@ class _Load:
             tuple(self.misplaced),
             tuple(self.unread),
             tuple(self.shapeless),
+            self.markers,
         )
 
     def add(
@@ -556,6 +561,15 @@ class _Load:
             self.load_object_file(path)
         self.load_design()
         self.load_unlisted()
+
+    def scan_code(self) -> None:
+        """Read the markers of the project's code, unless there is no project to read them for."""
+        if not is_present(self.spec_dir / "project.yaml"):
+            return
+        root = self.spec_dir.parent
+        self.markers, problem = scan_markers(root, (self.spec_dir, self.design_dir))
+        if problem is not None:
+            self.add("marker-scan", problem, root)
 
     # reading
 
@@ -811,6 +825,7 @@ def load_spec(spec_dir: Path) -> tuple[Spec, list[Finding]]:
     load = _Load(spec_dir)
     if _is_dir(spec_dir):
         load.run()
+        load.scan_code()
     else:
         load.add("missing-spec-dir", "the spec directory does not exist", spec_dir)
     return load.spec(), load.findings

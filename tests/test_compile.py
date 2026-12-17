@@ -4,12 +4,14 @@ import runpy
 from pathlib import Path
 
 import pytest
-from support.specs import MINIMAL, arch, req
+from support.browse import sphinx_build
+from support.specs import MINIMAL, arch, git, git_init, marker, req
 
 from origo.cli import main
 from origo.docs_project import PROJECT_FILES, index_rst
 from origo.model import ObjectType
 from origo.sphinx_config import needs_config
+from origo.validate import run_validation
 
 
 @pytest.mark.verifies("REQ_COMPILE_PROJECT", "REQ_SPHINX_CONFIG_FROM_MODEL")
@@ -61,7 +63,7 @@ def test_compile_refuses_a_spec_with_an_error(make_spec, tmp_path, capsys, prior
     assert "spec/stories/STORY_A.yaml:" in stdout
     assert "error [link-target]" in stdout
     if prior_good_compile:
-        assert sorted(p.name for p in out.iterdir()) == ["keep.txt"]
+        assert sorted(p.name for p in out.iterdir()) == [".gitignore", "keep.txt"]
     else:
         assert not out.exists()
 
@@ -86,3 +88,70 @@ def test_compile_usage_error(capsys):
     captured = capsys.readouterr()
     assert "usage:" in captured.err
     assert captured.out == ""
+
+
+def _quoting_spec(make_spec):
+    quote = req("REQ_B", "STORY_A", description='"' + marker("verifies", "REQ_Z") + ' and more"')
+    return make_spec({**MINIMAL, "stories/STORY_A.yaml": MINIMAL["stories/STORY_A.yaml"] + quote})
+
+
+@pytest.mark.verifies("REQ_COMPILE_OUTPUT_IGNORED")
+def test_compile_output_is_ignored_by_git(make_spec, monkeypatch):
+    root = _quoting_spec(make_spec).parent
+    git_init(root)
+    monkeypatch.chdir(root)
+    assert main(["compile"]) == 0
+    assert sphinx_build(root / "build/docs", root / "build/html").returncode == 0
+    assert (root / "build/.gitignore").read_text(encoding="utf-8") == "*\n"
+    assert not (root / "build/docs/.gitignore").exists()
+    assert not any("build/" in line for line in git(root, "status", "--porcelain").splitlines())
+    assert not [f for f in run_validation(root / "spec")[1] if f.rule == "marker-target"]
+
+
+@pytest.mark.verifies("REQ_COMPILE_OUTPUT_IGNORED")
+def test_compile_output_gitignore_edges(make_spec, monkeypatch, capsys):
+    def fresh() -> Path:
+        root = _quoting_spec(make_spec).parent
+        git_init(root)
+        monkeypatch.chdir(root)
+        return root
+
+    root = fresh()
+    (root / "out").mkdir()
+    assert main(["compile", "-o", "out"]) == 0
+    assert not (root / "out/.gitignore").exists()
+    found = run_validation(root / "spec")[1]
+    assert any(f.rule == "marker-target" and f.severity.value == "error" for f in found)
+
+    root = fresh()
+    (root / "build").mkdir()
+    assert main(["compile"]) == 0
+    assert (root / "build/docs/.gitignore").is_file()
+    assert [p.name for p in (root / "build").iterdir()] == ["docs"]
+
+    root = fresh()
+    story = root / "spec/stories/STORY_A.yaml"
+    good = story.read_text(encoding="utf-8")
+    story.write_text(good + req("REQ_C", "STORY_NOPE"), encoding="utf-8")
+    assert main(["compile", "-o", "new"]) == 1
+    assert not (root / "new").exists()
+
+    root = fresh()
+    (root / "out").mkdir()
+    (root / "out/.gitignore").write_text("keep\n", encoding="utf-8")
+    assert main(["compile", "-o", "out"]) == 0
+    story = root / "spec/stories/STORY_A.yaml"
+    story.write_text(
+        story.read_text(encoding="utf-8") + req("REQ_C", "STORY_NOPE"), encoding="utf-8"
+    )
+    assert main(["compile", "-o", "out"]) == 1
+    assert (root / "out/.gitignore").read_text(encoding="utf-8") == "keep\n"
+
+
+@pytest.mark.verifies("REQ_COMPILE_OUTPUT_IGNORED")
+def test_compile_output_path_is_normalised_first(make_spec, monkeypatch):
+    root = make_spec(MINIMAL).parent
+    monkeypatch.chdir(root)
+    assert main(["compile", "-o", "build/../out"]) == 0
+    assert not (root / "build").exists()
+    assert (root / "out/.gitignore").read_text(encoding="utf-8") == "*\n"

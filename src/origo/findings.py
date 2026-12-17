@@ -25,7 +25,10 @@ RULE_SEVERITY: dict[str, Severity] = {
     "link-target": Severity.ERROR,
     "parent-cycle": Severity.ERROR,
     "implemented-by": Severity.ERROR,
+    "marker-target": Severity.ERROR,
     "unexpected-file": Severity.WARNING,
+    "marker-scan": Severity.WARNING,
+    "code-ahead-of-design": Severity.WARNING,
 }
 
 

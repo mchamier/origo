@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
-
 import check_commit_refs
 import pytest
 from check_commit_refs import (
@@ -13,6 +11,7 @@ from check_commit_refs import (
     removed_ids,
     staged_paths,
 )
+from support.specs import git, git_init
 
 
 @pytest.mark.verifies("STORY_SEE_CODE_AND_TESTS")
@@ -48,17 +47,12 @@ def test_every_refs_line_is_read_and_none_continues():
 
 @pytest.mark.verifies("STORY_SEE_CODE_AND_TESTS")
 def test_a_staged_move_out_of_spec_counts_as_a_spec_change(tmp_path, monkeypatch):
-    def git(*args):
-        subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path, check=True
-        )
-
-    git("init", "-q", "-b", "main")
+    git_init(tmp_path)
     (tmp_path / "spec").mkdir()
     (tmp_path / "docs").mkdir()
     (tmp_path / "spec/x.yaml").write_text("- id: ROLE_X\n  type: role\n")
-    git("add", "spec")
-    git("commit", "-q", "-m", "base")
-    git("mv", "spec/x.yaml", "docs/x.yaml")
+    git(tmp_path, "add", "spec")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    git(tmp_path, "mv", "spec/x.yaml", "docs/x.yaml")
     monkeypatch.setattr(check_commit_refs, "REPO", tmp_path)
     assert "spec/x.yaml" in staged_paths() and needs_refs(staged_paths())

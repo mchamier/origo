@@ -13,10 +13,19 @@ indentation that every line of a text shares.
 """
 
 import json
+from collections.abc import Mapping
 from enum import Enum
 from typing import Any
 
-from origo.model import LINK_FIELDS, OpenQuestion, SpecObject, VisionSection
+from origo.code_markers import locations_by_id
+from origo.model import (
+    LINK_FIELDS,
+    MARKER_FIELDS,
+    ObjectType,
+    OpenQuestion,
+    SpecObject,
+    VisionSection,
+)
 from origo.sphinx_config import CORE_FIELDS, option_types
 from origo.store import Spec
 
@@ -65,8 +74,9 @@ def _option_value(value: Any, kind: str) -> Any:
     return value.value if isinstance(value, Enum) else value
 
 
-def need_of(obj: SpecObject) -> dict[str, Any]:
-    """One need: core fields, content, the links that hold IDs, and the options that are set."""
+def need_of(obj: SpecObject, marked: Mapping[str, list[str]] | None = None) -> dict[str, Any]:
+    """One need: core fields, content, the links that hold IDs, the options that are set, and
+    the computed marker keys in `marked`."""
     need: dict[str, Any] = {key: str(getattr(obj, key)) for key in CORE_FIELDS}
     need["content"] = render_body(obj)
     for field in LINK_FIELDS:
@@ -76,13 +86,20 @@ def need_of(obj: SpecObject) -> dict[str, Any]:
         value = getattr(obj, name, None)
         if value is not None and value != [] and value != "":
             need[name] = _option_value(value, kind)
+    for key in MARKER_FIELDS.values():
+        if marked and marked.get(key):
+            need[key] = list(marked[key])
     return need
 
 
 def to_needs_json(spec: Spec) -> dict[str, Any]:
     """The Sphinx-Needs exchange object: one need per loaded object, in load order."""
     assert spec.project is not None, "compile only a spec with no error finding"
-    needs = {loaded.obj.id: need_of(loaded.obj) for loaded in spec.objects}
+    types = {oid: ObjectType(loaded.obj.type) for oid, loaded in spec.index().items()}
+    marked = locations_by_id(spec.markers, spec.root, types)
+    needs = {
+        loaded.obj.id: need_of(loaded.obj, marked.get(loaded.obj.id)) for loaded in spec.objects
+    }
     return {
         "project": spec.project.name,
         "current_version": "0",

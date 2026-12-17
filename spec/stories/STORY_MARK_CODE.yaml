@@ -1,0 +1,596 @@
+- id: STORY_MARK_CODE
+  type: story
+  title: Mark code and tests with what they implement and verify
+  description: >-
+    Code points to the design unit it implements, and test code to the story, requirement,
+    component or design unit it verifies, with a marker in a comment in any language; in
+    Python a pytest verifies marker counts too. The markers are the one stored direction
+    of these links. origo reads them from the project's files on every run and computes the
+    other direction, which is never stored: origo validate checks that each marker names an
+    object its verb accepts, and origo show, tree, context and the site show at each object
+    where code implements and verifies it. Authored test objects stay for tests that are
+    not code (OQ_TEST_LINKING). STORY_SEE_CODE_AND_TESTS, which lists the code and tests
+    behind a requirement through the origo-trace skill and implemented_by, stays as it is;
+    M1 branch 3 revisits it. Requirements keep implemented_by (OQ_RETIRE_IMPLEMENTED_BY). A
+    design unit without code or tests gives no finding: it is a gap for the gap report
+    (OQ_GAP_REPORT).
+  actor: [ROLE_ENGINEER, ROLE_CODING_AGENT]
+  want: to mark in the code, in any language, the design unit that code implements and
+    what each test verifies, at every level
+  so_that: each of these links is stored once, in the code, origo shows it from both ends
+    on every read, and a coding agent gets from origo context a story's design units
+    together with their code locations and tests
+  vision: [VISION_TRACE_TO_CODE, VISION_AGENTS_ASSIST]
+  significance: must
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for approach A
+    (markers in code, the reverse links computed on every read and never stored), the
+    marker syntax and the _EXAMPLE rule, the marker targets, errors at file:line, and code
+    and tests in show, tree, context and the site; the pytest marker reader, the scan scope
+    and the warning for code ahead of its design: AI call approved with the design; the
+    warning when git cannot list a repository: Marcin, 2026-12-16, mark-code review gate
+    (OQ_MARK_CODE_EDGE_CASES); title, description, actor, vision, want, so_that,
+    significance, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: 'a git repository whose spec holds VISION_X, STORY_A citing it, REQ_A under
+        STORY_A, ARCH_A satisfying REQ_A and the approved DESIGN_A part of ARCH_A, with
+        src/a.py whose line 3 is `# origo: implements DESIGN_A` and tests/test_a.py whose
+        line 5 is @pytest.mark.verifies("REQ_A") above a test function'
+      when: the engineer runs origo validate, origo show DESIGN_A, origo context STORY_A and
+        origo tree REQ_A
+      then: "origo validate reports no error finding; the mapping of DESIGN_A, in show and
+        as an item of the context, ends with implemented_in holding src/a.py:3; the mapping
+        of REQ_A, in both, ends with verified_in holding tests/test_a.py:5; and the tree
+        shows the line `src/a.py:3 (implements)` under DESIGN_A and the line
+        `tests/test_a.py:5 (verifies)` under REQ_A"
+    - given: the same project
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes, DESIGN_A's need shows implemented_in with src/a.py:3, and
+        REQ_A's need shows verified_in with tests/test_a.py:5
+    - given: the same project in a directory that is not a git repository
+      when: origo validate and origo show DESIGN_A run
+      then: origo validate reports no marker finding, and the mapping of DESIGN_A has no
+        implemented_in
+  failure_cases:
+    - a marker that names a missing ID gives a marker-target error at its file and line,
+      and origo compile refuses
+    - code that implements a design unit that is not approved gives a code-ahead-of-design
+      warning, and origo validate exits with 0
+    - a marker in documentation whose IDs end in _EXAMPLE names nothing and gives no
+      finding
+    - in a git repository that git cannot list, origo validate gives a marker-scan warning,
+      checks no marker and exits with 0
+- id: REQ_MARKER_SYNTAX
+  type: req
+  title: A marker in a line names the objects that code implements or verifies
+  description: >-
+    A marker is text in one line of a file the scan reads (REQ_MARKER_SCAN_SCOPE), in any
+    language and usually in a comment, such as after #, //, /* or <!--. Its form is
+    `origo: implements <ID>[, <ID>...]` or `origo: verifies <ID>[, <ID>...]`. It starts with
+    `origo:` in lowercase, not directly after a letter, a digit or an underscore; then come
+    one or more spaces or tabs, the verb implements or verifies in lowercase, one or more
+    spaces or tabs, and a list of one or more tokens separated by commas, with optional
+    spaces or tabs on either side of each comma. A token is a run of characters other
+    than spaces, tabs and commas. The list ends at the end of the line or at the first run
+    of spaces or tabs that has no comma directly before or after it. The marker names IDs
+    only when every token of its list matches the ID pattern of REQ_ID_FORMAT and no comma
+    ends the list; then each token that ends in _EXAMPLE is dropped and every other token
+    is named, so documentation can show markers that name nothing. A marker that names no
+    ID gives no finding, also when it was meant as a marker and holds a typo. A line may
+    hold several markers, and each counts on its own, so a marker whose list breaks the
+    pattern does not void another marker on the same line. An ID that one line names twice
+    with the same verb counts once. Lines are numbered from 1, and CRLF, CR and LF each end
+    a line, as in vision.md (REQ_VISION_SECTIONS) and in Python's own line numbers; no
+    other character does, such as a form feed or U+2028. A UTF-8 byte order mark at the
+    start of a file is not part of its text.
+  parent: STORY_MARK_CODE
+  criticality: high
+  implemented_by:
+    - src/origo/code_markers.py
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for markers of
+    the forms origo: implements and origo: verifies in any language, usually in a comment,
+    that count only when every ID matches the ID pattern, and for IDs that end in _EXAMPLE
+    ignored; Marcin, 2026-12-16, mark-code review gate (OQ_MARK_CODE_EDGE_CASES), for
+    several markers on a line, each counted on its own, and no finding for a marker with a
+    typo; the shape of the list, line ends, the byte order mark, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: "a git repository whose spec holds DESIGN_A and REQ_A, and src/a.c whose line
+        2 is `// origo: implements DESIGN_A` and whose line 4 is
+        `/* origo: verifies REQ_A, DESIGN_A */`"
+      when: origo show DESIGN_A runs
+      then: its implemented_in holds src/a.c:2, and its verified_in holds src/a.c:4
+    - given: "the same spec, and README.md whose line 1 is `<!-- origo: verifies REQ_A -->`,
+        whose line 2 is `origo: verifies REQ_A and more prose` and whose line 3 is
+        `# origo: verifies REQ_X_EXAMPLE, REQ_A`"
+      when: origo validate and origo show REQ_A run
+      then: origo validate reports no marker-target finding, and the verified_in of REQ_A
+        holds README.md:1, README.md:2 and README.md:3
+    - given: "the same spec, and src/b.py whose line 1 is
+        `# origo: implements DESIGN_A origo: verifies REQ_A`"
+      when: origo show DESIGN_A and origo show REQ_A run
+      then: the implemented_in of DESIGN_A and the verified_in of REQ_A both hold src/b.py:1
+    - given: "src/c.py whose first line ends in a lone CR and whose second line is
+        `# origo: verifies REQ_A`, and src/d.py that starts with a UTF-8 byte order mark
+        followed by `# origo: verifies REQ_A` on its first line"
+      when: origo show REQ_A runs
+      then: its verified_in holds src/c.py:2 and src/d.py:1
+  failure_cases:
+    - "`origo: verifies REQ_A.` names no ID and gives no finding, because the token `REQ_A.`
+      breaks the ID pattern"
+    - "`<!-- origo: verifies REQ_A-->`, with no space before the closer, names no ID"
+    - "`origo: verifies REQ_A, req_b` names neither ID, because one token breaks the ID
+      pattern"
+    - "`origo: implements DESIGN_…` and `origo: verifies req_a` name no ID"
+    - "`origo: verifies REQ_A,` names no ID, because a comma ends the list"
+    - "`origo: verifies REQ_A , REQ_B` and `origo: verifies REQ_A,  REQ_B` each name REQ_A
+      and REQ_B"
+    - "`Origo: verifies REQ_A`, `origo: Verifies REQ_A`, `xorigo: verifies REQ_A`,
+      `origo:verifies REQ_A` and `origo: implement DESIGN_A` are not markers and give no
+      finding"
+    - "`origo: verifies REQ_X_EXAMPLE` names no ID and gives no finding"
+    - an object whose ID ends in _EXAMPLE is valid in a spec (REQ_ID_FORMAT), but no
+      comment marker names it
+    - "`# origo: verifies REQ_A, REQ_A` gives one location for REQ_A"
+    - "`# origo: implements DESIGN_A origo: verifies req_a` names DESIGN_A; only the
+      second marker names nothing"
+    - a form feed or a U+2028 inside a line starts no new line, so a marker after it keeps
+      the number of that line
+- id: REQ_MARKER_PYTEST
+  type: req
+  title: A pytest verifies marker counts as a verifies marker
+  description: >-
+    In a file the scan reads whose name ends in .py, every call of mark.verifies, written
+    mark.verifies(...) or <name>.mark.verifies(...), such as
+    pytest.mark.verifies("REQ_A", "REQ_B"), is a verifies marker at the call's first line,
+    wherever it stands: as the decorator of a function, an async function, a method or a
+    class, at any depth; as the pytestmark of a module or a class, alone or in a list or
+    tuple; or in the marks of pytest.param. A call of another attribute named verifies,
+    such as auth.verifies("admin"), is not a marker. Each positional argument
+    that is a string literal names one ID: a string that matches the ID pattern of
+    REQ_ID_FORMAT and ends in _EXAMPLE is dropped, and every other string is named, also
+    one that breaks the ID pattern, so that REQ_RULE_MARKER_TARGETS reports it, since a
+    decorator argument is never prose. An argument that is not a string literal, and a
+    keyword argument, is ignored, and the other arguments still count. An ID that two
+    such calls, or a call and a comment marker, name on the same line counts once, and the
+    comment markers of the file count as in any other file (REQ_MARKER_SYNTAX). A file
+    that the ast module of the Python running origo cannot parse, for any reason, such as
+    a syntax error, a syntax newer than that Python, a null byte, nesting too deep or too
+    little memory, gives no pytest marker and no finding, and its comment markers still
+    count. A UTF-8 byte order mark at the start is not part of the
+    text, so a file that starts with one still parses. Lines are numbered as Python numbers
+    them, which agrees with REQ_MARKER_SYNTAX.
+  parent: STORY_MARK_CODE
+  criticality: medium
+  implemented_by:
+    - src/origo/code_markers.py
+  status: approved
+  source: "the pytest marker @pytest.mark.verifies counted as a verifies marker: AI call
+    approved with the design, Marcin, 2026-12-11, M1 brainstorm (OQ_TEST_LINKING); every
+    call of mark.verifies, pytestmark and pytest.param included, and no call of another
+    verifies: Marcin, 2026-12-16, mark-code review gate (OQ_MARK_CODE_EDGE_CASES); the
+    arguments, files that do not parse, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: 'a git repository whose spec holds STORY_A and REQ_A, and tests/test_a.py
+        whose line 5 is @pytest.mark.verifies("REQ_A", "STORY_A") above a test function'
+      when: origo show REQ_A and origo show STORY_A run
+      then: the verified_in of each holds tests/test_a.py:5
+    - given: 'in the same git repository, tests/test_b.py whose line 3 is
+        @pytest.mark.verifies("REQ_A") above a test class, and whose line 6 is
+        @pytest.mark.verifies("REQ_A") above a method of that class'
+      when: origo show REQ_A runs
+      then: its verified_in holds tests/test_b.py:3 and tests/test_b.py:6
+    - given: 'in the same git repository, tests/test_d.py whose line 3 is
+        pytestmark = [pytest.mark.verifies("REQ_A")] and whose line 8 holds
+        pytest.param(1, marks=pytest.mark.verifies("STORY_A"))'
+      when: origo show REQ_A and origo show STORY_A run
+      then: the verified_in of REQ_A holds tests/test_d.py:3, and the verified_in of
+        STORY_A holds tests/test_d.py:8
+    - given: "in the same git repository, tests/test_c.py that holds a syntax error and
+        whose line 2 is `# origo: verifies REQ_A`"
+      when: origo validate and origo show REQ_A run
+      then: origo validate reports no finding for the file, and the verified_in of REQ_A
+        holds tests/test_c.py:2
+  failure_cases:
+    - '@auth.verifies("admin") is not a marker and gives no finding'
+    - '@mark.verifies("REQ_A"), after from pytest import mark, names REQ_A'
+    - 'pytestmark = pytest.mark.verifies("REQ_A") at line 4 of a class body names REQ_A
+      at line 4'
+    - '@pytest.mark.verifies("req_a") names req_a, which gives a marker-target error
+      (REQ_RULE_MARKER_TARGETS)'
+    - '@pytest.mark.verifies("REQ_X_EXAMPLE", "REQ_A") names only REQ_A'
+    - '@pytest.mark.verifies(SOME_NAME, "REQ_A"), whose first argument is a name, names
+      REQ_A'
+    - '@pytest.mark.verifies("REQ_A", "REQ_A") gives one location'
+    - a decorator that runs over lines 5 to 7 counts at line 5
+    - a .py file whose nesting is deep enough that the parser raises RecursionError or
+      MemoryError gives no pytest marker, no finding and no traceback
+    - a .py file in a syntax newer than the Python that runs origo gives no pytest marker
+      and no finding
+    - a .py file that starts with a UTF-8 byte order mark has its decorators at the same
+      line numbers as without it
+- id: REQ_MARKER_SCAN_SCOPE
+  type: req
+  title: origo reads markers from the files git lists under the project root
+  description: >-
+    origo reads markers from the files that git ls-files -z --cached --others
+    --exclude-standard lists when run in the project root (REQ_VALIDATE_CLI): the files git
+    tracks and the untracked files git does not ignore, so new code counts before it is
+    staged. Each file is read once, also when git lists it more than once, as during a
+    merge conflict. The scan skips without a finding every file under the spec directory or
+    under docs/design/ (REQ_DESIGN_DIRECTORY), which load as the spec and may quote markers;
+    a listed path that does not lie under the project root; a file that no longer exists in
+    the work tree; a symbolic link, whatever it points to; an entry that is not a regular
+    file, such as a submodule or an untracked nested repository; a file with a NUL byte in
+    its first 8000 bytes, which git takes for binary too, read no further; a file whose
+    name or content is not valid UTF-8; and a file that cannot be read. Outside a git
+    repository, with no .git entry, a directory or a file, in the project root or any
+    directory above it, the scan finds no code and gives no finding. Inside one, when git
+    is not installed, exits with an error or does not finish within 30 seconds, the scan
+    finds no code and gives one marker-scan warning at the project root
+    (REQ_FINDING_FORMAT), whose message says that no marker was read and why. Either way
+    the spec then has no marker. Only the project root picks the repository: git runs
+    without the repository-local environment variables that git rev-parse --local-env-vars
+    lists, such as GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, which git sets for a hook,
+    also in a linked worktree; other variables, such as GIT_CONFIG_GLOBAL, stay. When the
+    spec directory or its project.yaml is missing, nothing is scanned. The scan never
+    raises. It is part of loading the spec, so origo validate, show, tree, context, list
+    and compile see the same markers, and the same files give the same markers. A marker's
+    location, its file and line, is written as REQ_QUERY_CODE_LOCATIONS says.
+  parent: STORY_MARK_CODE
+  criticality: high
+  implemented_by:
+    - src/origo/code_markers.py
+    - src/origo/store.py
+  status: approved
+  source: "the files of git ls-files --cached --others --exclude-standard under the project
+    root, without the spec directory, files that no longer exist or are not valid UTF-8,
+    and no code and no finding outside a git repository: AI call approved with the design,
+    Marcin, 2026-12-11, M1 brainstorm; the scan as part of loading, deterministic and never
+    raising: Marcin, 2026-12-11, M1 brainstorm (design approved); the marker-scan warning
+    when git cannot list a repository, and binary files skipped: Marcin, 2026-12-16,
+    mark-code review gate (OQ_MARK_CODE_EDGE_CASES); docs/design/, symbolic links,
+    submodules, unreadable files, the timeout, the GIT_ variables, no scan without a spec,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: "a git repository whose spec holds DESIGN_A, with a tracked src/a.py and an
+        untracked src/b.py that git does not ignore, each with `# origo: implements
+        DESIGN_A` on line 1, and build/c.py with the same line, which the repository's
+        .gitignore ignores"
+      when: origo show DESIGN_A runs
+      then: its implemented_in holds exactly src/a.py:1 and src/b.py:1
+    - given: "a repository whose project root app/ lies below the repository's top, with
+        app/spec/ holding DESIGN_A, and app/src/a.py and lib/b.py, each with
+        `# origo: implements DESIGN_A` on line 1"
+      when: origo show DESIGN_A app/spec runs from the repository's top
+      then: its implemented_in holds exactly src/a.py:1
+    - given: "a git repository whose spec holds REQ_A, whose description holds the line
+        `origo: verifies REQ_Z`, where REQ_Z does not exist, and a tracked
+        docs/design/notes.md holding the same line"
+      when: origo validate runs
+      then: it reports no marker-target finding
+    - given: "a git repository whose spec holds DESIGN_A, with src/a.py whose line 1 is
+        `# origo: implements DESIGN_A`, in which git ls-files exits with an error, as under
+        dubious ownership"
+      when: origo validate and origo show DESIGN_A run
+      then: "origo validate reports one marker-scan warning at the path . with no line and
+        exits with 0, and the mapping of DESIGN_A has no implemented_in"
+  failure_cases:
+    - a directory with no .git entry in it or above it gives no marker and no finding
+    - without git on the PATH, the spec has no marker; outside a repository no finding
+      follows, inside one a marker-scan warning, and never a traceback
+    - git that exits with an error, as on a corrupt index, gives no marker and a
+      marker-scan warning
+    - git that does not finish within 30 seconds is stopped, with no marker and a
+      marker-scan warning
+    - GIT_DIR and GIT_INDEX_FILE that name another repository in the environment, as git
+      sets them for a hook, leave the scan on the project root's repository, while
+      GIT_CONFIG_GLOBAL still applies
+    - a tracked file deleted from the work tree is skipped
+    - a tracked symbolic link, to a file under the project root, to one outside it, or in a
+      loop, is skipped, and the file it points to is read only when git lists that file
+      itself
+    - a submodule, and an untracked nested repository that git lists as one directory, is
+      skipped, and none of its files is read
+    - a file named my file.py or café.py is read, and its locations name it as it is
+    - a tracked file with a NUL byte in its first 8000 bytes, such as a PNG image, is
+      skipped without a finding
+    - a file whose name or content is not valid UTF-8 is skipped without a finding
+    - a file that cannot be read, such as one without read permission, is skipped without
+      a finding
+    - origo validate with a SPEC_DIR that does not exist gives missing-spec-dir and no
+      marker finding
+    - origo validate with a SPEC_DIR that holds no project.yaml gives missing-project and
+      no marker finding
+    - a site that sphinx-build writes into a directory git does not ignore is read like
+      any other file, so the spec texts it copies may give marker findings
+      (REQ_COMPILE_OUTPUT_IGNORED covers only the directories origo compile creates)
+    - a nested project, a directory below the project root with its own spec and code, is
+      read like any other files, so its markers are checked against this spec; leaving it
+      out waits for an exclusion mechanism, which the M1 design defers to a project that
+      needs one
+- id: REQ_RULE_MARKER_TARGETS
+  type: req
+  implemented_by:
+  - src/origo/rules/markers.py
+  - src/origo/model.py
+  title: A marker names existing objects of a type its verb accepts
+  description: |-
+    The marker table, defined once in the model next to the link table of REQ_LINK_TYPES,
+    gives the types each verb accepts and the key under which origo shows the marker's
+    location at its target (REQ_QUERY_CODE_LOCATIONS):
+
+    | Verb | Accepted types | Computed key |
+    |---|---|---|
+    | implements | design | implemented_in |
+    | verifies | story, req, arch, design | verified_in |
+
+    Code reaches requirements through the design unit it implements and that unit's
+    component, while tests verify every level: a story, a requirement, a component or a
+    design unit. Each ID that a marker names must be an existing object of a type its verb
+    accepts. Each one that is not gives one marker-target error for each line that names
+    it with that verb, at that path and line, with no object ID (REQ_FINDING_FORMAT); its
+    message names the verb and the ID and, for a wrong type, the types the verb accepts. A
+    pytest argument that breaks the ID pattern (REQ_MARKER_PYTEST) is an ID that does not
+    exist. An object or section left out for a finding counts as existing and is not
+    checked against its type, as for link-target (REQ_LOAD_ERRORS_AS_FINDINGS). While a
+    spec file has a yaml-syntax or encoding finding, so that its items count for nothing,
+    a marker that names an ID which no object or left-out item holds gives no
+    marker-target error, since the ID may lie in that file; a marker that names an object
+    of a type its verb does not accept still gives one. A marker-target error has no
+    object ID and lies in no spec file, so it never blocks a query (REQ_QUERY_ERRORS); like
+    every error,
+    it makes origo validate exit with 1 and origo compile refuse (REQ_COMPILE_PROJECT).
+  parent: STORY_MARK_CODE
+  criticality: high
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for implements
+    targeting design units, verifies targeting stories, requirements, components and design
+    units, and an error at file:line for a marker that names an unknown ID or a type its
+    verb does not accept; Marcin, 2026-12-16, mark-code review gate
+    (OQ_MARK_CODE_EDGE_CASES), for no error for a missing ID while a spec file does not
+    parse; the rule name, the table in the model, the computed keys, no object ID,
+    left-out objects, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: "a git repository whose spec holds REQ_A, and src/a.py whose line 4 is
+        `# origo: implements REQ_A`"
+      when: origo validate runs
+      then: it reports one marker-target error at src/a.py:4 with no object, whose message
+        names implements, REQ_A and design, and the exit status is 1
+    - given: the same project
+      when: origo show REQ_A runs
+      then: "stdout holds the mapping of REQ_A with no implemented_in, stderr is exactly
+        `1 error(s) elsewhere; run origo validate`, and the exit status is 0"
+    - given: 'a spec without REQ_Z, and tests/test_a.py whose line 3 is
+        @pytest.mark.verifies("REQ_Z")'
+      when: origo validate runs
+      then: it reports one marker-target error at tests/test_a.py:3 whose message names
+        verifies and REQ_Z
+  failure_cases:
+    - "`# origo: verifies VISION_X` gives a marker-target error saying that verifies must
+      target story, req, arch or design, and so does a marker that names a role, a screen,
+      a test object or an open question"
+    - "`# origo: implements ARCH_A` gives a marker-target error, because code implements
+      design units, not components"
+    - "`# origo: verifies DESIGN_Z, REQ_Z`, where neither exists, gives two marker-target
+      errors at the same line"
+    - "`# origo: verifies REQ_Z origo: verifies REQ_Z`, where REQ_Z does not exist, gives
+      one marker-target error"
+    - a marker that names DESIGN_A, left out for a schema finding, gives only that schema
+      finding
+    - "`# origo: implements REQ_A`, where REQ_A is left out for a schema finding, gives
+      only that schema finding, since a left-out object is not checked against its type"
+    - a marker that names REQ_A, whose story file has a yaml-syntax finding, gives no
+      marker-target error, only that yaml-syntax finding; once the file parses, a marker
+      that names a missing ID gives its error again
+    - "`# origo: implements STORY_A`, where STORY_A is loaded and another story file has a
+      yaml-syntax finding, still gives a marker-target error for its type"
+    - origo compile of a spec whose only error is a marker-target error prints it, writes
+      nothing and exits with 1
+- id: REQ_RULE_CODE_AHEAD_OF_DESIGN
+  type: req
+  implemented_by:
+  - src/origo/rules/markers.py
+  title: Code that implements a design unit that is not approved gives a warning
+  description: >-
+    Records come first and code after: an implements marker that names a loaded design unit
+    whose status is not approved gives a code-ahead-of-design warning at the marker's path
+    and line, with no object ID (REQ_FINDING_FORMAT); its message names the design unit and
+    its status. Each line that names such a unit in an implements marker gives one
+    warning, at that line. Warnings keep the exit
+    status of origo validate at 0 (REQ_VALIDATE_CLI), so make check passes, and origo
+    compile writes the project (REQ_COMPILE_PROJECT). A design unit left out for a finding
+    gives no warning; its own finding stands. A verifies marker gives no such warning,
+    whatever the status of what it names.
+  parent: STORY_MARK_CODE
+  criticality: medium
+  status: approved
+  source: "the warning for an implements marker that names a design unit that is not
+    approved: AI call approved with the design, Marcin, 2026-12-11, M1 brainstorm; the rule
+    name, left-out units, no warning for verifies, acceptance and failure_cases: AI
+    proposal"
+  acceptance:
+    - given: "a git repository whose spec holds DESIGN_A with status proposed_by_ai, and
+        src/a.py whose line 2 is `# origo: implements DESIGN_A`"
+      when: origo validate runs
+      then: "it reports one code-ahead-of-design warning at src/a.py:2 that names DESIGN_A
+        and proposed_by_ai, the summary line is `0 error(s), 1 warning(s)`, and the exit
+        status is 0"
+    - given: the same project with DESIGN_A approved
+      when: origo validate runs
+      then: it reports no finding
+  failure_cases:
+    - DESIGN_A with status draft or suspect gives the warning too
+    - a marker that names DESIGN_A, left out for a schema finding, gives only that schema
+      finding
+    - "`# origo: verifies DESIGN_A`, with DESIGN_A proposed_by_ai, gives no finding"
+    - two files that implement the same unit that is not approved give two warnings
+    - "`# origo: implements DESIGN_A origo: implements DESIGN_A`, with DESIGN_A
+      proposed_by_ai, gives one warning"
+- id: REQ_QUERY_CODE_LOCATIONS
+  type: req
+  title: origo show prints where code implements and verifies an object
+  description: >-
+    After the fields of REQ_QUERY_SHOW, origo show prints the object's computed keys, which
+    origo derives from the markers (REQ_MARKER_SYNTAX, REQ_MARKER_PYTEST) on every run and
+    never stores in the spec: first implemented_in on a design unit, the locations of the
+    implements markers that name it, and then verified_in on a story, requirement, component
+    or design unit, the locations of the verifies markers that name it. A key is printed
+    only on a type its verb accepts in the marker table (REQ_RULE_MARKER_TARGETS), and only
+    when it holds a location; a marker that names an object of another type gives its
+    marker-target error and adds no key. A location is the text <path>:<line>: the path of
+    the marker's file from the project root (REQ_MARKER_SCAN_SCOPE), with forward slashes,
+    and the marker's line (REQ_MARKER_SYNTAX). It names that one line and claims no
+    extent; which code a marker covers is not defined. Each key is a list in which each
+    location appears once, sorted by path, compared by code point, and then by line as a
+    number, so src/a.py:2 comes before src/a.py:10. The key names come from the marker
+    table.
+    verified_in holds code; the test objects that verify an object are links of the spec,
+    shown on the site under verified_by (REQ_LINK_TYPES).
+  parent: STORY_MARK_CODE
+  criticality: high
+  implemented_by:
+    - src/origo/query.py
+    - src/origo/code_markers.py
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for the code
+    locations path:line, sorted by path and then line, and the tests of each object,
+    computed on every read, never stored and printed by origo show (approach A); the key
+    names, comparison by code point and of lines as numbers, implemented_in before
+    verified_in, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: in a git repository, DESIGN_A, implemented by src/b.py at line 1 and by
+        src/a.py at lines 10 and 2, and verified by tests/test_a.py at line 7
+      when: origo show DESIGN_A runs twice
+      then: both outputs are byte-identical, and the mapping ends with implemented_in,
+        holding src/a.py:2, src/a.py:10 and src/b.py:1 in that order, and then verified_in,
+        holding tests/test_a.py:7
+    - given: in a git repository, REQ_A, which no marker names
+      when: origo show REQ_A runs
+      then: the mapping has neither implemented_in nor verified_in
+    - given: "in a git repository, ARCH_A, and src/a.py whose line 3 is
+        `# origo: verifies ARCH_A`"
+      when: origo show ARCH_A runs
+      then: the mapping ends with verified_in holding src/a.py:3 and has no implemented_in
+  failure_cases:
+    - "`# origo: implements REQ_A` adds no key to the mapping of REQ_A and gives a
+      marker-target error"
+    - a marker that names VISION_X adds no key to the mapping of the section
+    - "`# origo: verifies REQ_A, REQ_A` on one line gives one location"
+    - outside a git repository no object has a computed key
+- id: REQ_QUERY_TREE_MARKERS
+  type: req
+  title: origo tree shows the code locations under their objects
+  description: >-
+    In origo tree (REQ_QUERY_TREE), the locations of an object's computed keys
+    (REQ_QUERY_CODE_LOCATIONS) come one level under the object, one line each, in the form
+    <path>:<line> (implements) or <path>:<line> (verifies), with the indent of that level.
+    A design unit's implements locations come before its verifies locations, each in the
+    order of origo show. They follow the object's test objects and come before its other
+    children: under a story before its requirements, under a requirement before the
+    components that satisfy it, and under a component before its design units. Location
+    lines appear in the tree of a story, requirement, test, component or design unit,
+    under each object that has locations, wherever that object appears in it, as tests
+    do; the tree of a vision section and that of any other type show no location line. A
+    location line never ends with the star that marks the given ID.
+  parent: STORY_MARK_CODE
+  criticality: medium
+  implemented_by:
+    - src/origo/query.py
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for origo tree
+    reaching code and tests; the line format, the order, the trees that show them,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: in a git repository, VISION_X (outcome, proposed_by_ai, heading Outcome X);
+        STORY_A (proposed_by_ai, title Story A) citing VISION_X; REQ_A (proposed_by_ai,
+        title Req A) under STORY_A; TEST_A (proposed_by_ai, title Test A) verifying REQ_A;
+        ARCH_A (proposed_by_ai, title Comp A) satisfying REQ_A; DESIGN_A (approved, title
+        Unit A) part of ARCH_A; src/a.py implementing DESIGN_A at line 3; and
+        tests/test_a.py verifying REQ_A at line 5 and DESIGN_A at line 9
+      when: origo tree DESIGN_A runs
+      then: "stdout is exactly the nine lines `VISION_X (vision, proposed_by_ai) Outcome
+        X`, `STORY_A (story, proposed_by_ai) Story A`, `  REQ_A (req, proposed_by_ai) Req
+        A`, `    TEST_A (test, proposed_by_ai) Test A`, `    tests/test_a.py:5
+        (verifies)`, `    ARCH_A (arch, proposed_by_ai) Comp A`, `      DESIGN_A (design,
+        approved) Unit A *`, `        src/a.py:3 (implements)` and `        tests/test_a.py:9
+        (verifies)`"
+  failure_cases:
+    - a design unit whose component satisfies two requirements shows its locations under
+      each of its two occurrences
+    - a marker that names a type its verb does not accept adds no line
+    - origo tree OQ_A, where OQ_A affects REQ_A and test code verifies REQ_A, shows REQ_A
+      with no location line under it
+- id: REQ_COMPILE_MARKER_OPTIONS
+  type: req
+  title: The site shows where code implements and verifies each need
+  description: >-
+    origo compile gives a need the computed keys its object has (REQ_QUERY_CODE_LOCATIONS)
+    as options of the same names: implemented_in on a design unit's need, and verified_in
+    on the needs of stories, requirements, components and design units, each an array of
+    location strings in the order of origo show, and absent when empty. The Sphinx-Needs
+    configuration declares both options from the model's marker table
+    (REQ_SPHINX_CONFIG_FROM_MODEL), so needimport imports them with no warning and
+    sphinx-build -W passes. The same files give a byte-identical needs.json.
+  parent: STORY_MARK_CODE
+  criticality: medium
+  implemented_by:
+    - src/origo/needs_export.py
+    - src/origo/sphinx_config.py
+  status: approved
+  source: "Marcin, 2026-12-11, M1 brainstorm, design approved 2026-12-11, for code
+    locations as an option on the design need and for code and tests on the site;
+    verified_in as an option, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: in a git repository, DESIGN_A, implemented by src/a.py at line 3 and verified
+        by tests/test_a.py at line 9, and REQ_A, verified by tests/test_a.py at line 5
+      when: the spec is compiled twice and built with sphinx-build -W
+      then: "both needs.json files are byte-identical; DESIGN_A's need has implemented_in,
+        an array holding src/a.py:3, and verified_in, an array holding tests/test_a.py:9;
+        REQ_A's need has verified_in holding tests/test_a.py:5 and no implemented_in; the
+        build passes, and the HTML of DESIGN_A's need shows `implemented_in: src/a.py:3`
+        and `verified_in: tests/test_a.py:9` among its options"
+  failure_cases:
+    - in a git repository, a need whose object no marker names has neither option
+    - a story's need never has implemented_in
+    - a spec with a marker-target error writes no project (REQ_COMPILE_PROJECT)
+- id: REQ_COMPILE_OUTPUT_IGNORED
+  type: req
+  title: origo compile keeps the directories it creates out of git and the marker scan
+  description: >-
+    When a compile that writes the project creates OUT_DIR (REQ_COMPILE_PROJECT), it also
+    writes a .gitignore holding the one line * into the topmost directory it creates: the
+    highest parent of OUT_DIR that did not exist before the run, or OUT_DIR itself when
+    its parent existed. With the default OUT_DIR build/docs and no build/, that is
+    build/.gitignore, which also covers a site that sphinx-build writes into build/html.
+    pytest, mypy and ruff write such a file into the directories they create. git then
+    lists none of the files below it, so the marker scan (REQ_MARKER_SCAN_SCOPE) never
+    reads the spec texts that needs.json and the site copy, which may quote markers. A
+    directory that existed before the run gets no .gitignore, so a directory of the
+    project's own, such as docs, is never hidden from git, and origo compile never changes
+    or removes a .gitignore.
+  parent: STORY_MARK_CODE
+  criticality: medium
+  implemented_by:
+    - src/origo/docs_project.py
+  status: approved
+  source: "Marcin, 2026-12-16, mark-code review gate (OQ_MARK_CODE_EDGE_CASES), for the
+    .gitignore in the topmost directory that compile creates; the rest: AI proposal"
+  acceptance:
+    - given: "a git repository whose .gitignore does not name build/, with no build/
+        directory and a spec without errors whose REQ_A description holds
+        `origo: verifies REQ_Z and more`, where REQ_Z does not exist"
+      when: origo compile runs with its defaults, sphinx-build writes the site from
+        build/docs into build/html, and then origo validate runs
+      then: build/.gitignore holds the one line *, build/docs holds no .gitignore, git
+        status --porcelain lists nothing under build/, and origo validate reports no
+        marker-target finding
+  failure_cases:
+    - an OUT_DIR that exists before the compile gets no .gitignore, and git lists its
+      files, so the scan reads them
+    - with build/ present and build/docs missing, the compile writes build/docs/.gitignore
+      and nothing into build/
+    - a compile that refuses for an error finding writes no .gitignore
+    - a .gitignore that is already in OUT_DIR stays unchanged after a good compile and
+      after a refused one

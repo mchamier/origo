@@ -19,6 +19,7 @@ from origo.model import (
     ID_PREFIX,
     INCOMING_TITLES,
     LINK_FIELDS,
+    MARKER_FIELDS,
     MODEL_BY_TYPE,
     ObjectType,
     QuestionStatus,
@@ -59,6 +60,7 @@ def needs_config() -> dict[str, Any]:
     statuses = [*(s.value for s in Status), *(s.value for s in QuestionStatus)]
     fields: dict[str, Any] = {"status": {"schema": {"enum": statuses}}}
     fields.update({name: _option_schema(kind) for name, kind in option_types().items()})
+    fields.update({name: _option_schema("array") for name in MARKER_FIELDS.values()})
     return {
         "needs_types": [
             {"directive": t.value, "title": t.value, "prefix": ID_PREFIX[t] + "_"}

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from origo.findings import Finding
 from origo.rules.links import check_implemented_by, check_link_targets, check_parent_acyclic
+from origo.rules.markers import check_code_ahead_of_design, check_marker_targets
 from origo.rules.structure import check_file_placement, check_unique_ids
 from origo.store import Spec
 
@@ -22,4 +23,6 @@ RULES: tuple[Rule, ...] = (
     Rule("link-target", "REQ_RULE_LINK_TARGETS", check_link_targets),
     Rule("parent-cycle", "REQ_RULE_PARENT_ACYCLIC", check_parent_acyclic),
     Rule("implemented-by", "REQ_RULE_IMPLEMENTED_BY_EXISTS", check_implemented_by),
+    Rule("marker-target", "REQ_RULE_MARKER_TARGETS", check_marker_targets),
+    Rule("code-ahead-of-design", "REQ_RULE_CODE_AHEAD_OF_DESIGN", check_code_ahead_of_design),
 )

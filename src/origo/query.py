@@ -3,17 +3,20 @@
 The functions are read-only. They take a loaded `Spec` and raise `QueryError` for a bad ID.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import StringIO
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 
+from origo.code_markers import locations_by_id
 from origo.findings import Finding, Severity
 from origo.model import (
+    MARKER_FIELDS,
     Arch,
     Design,
+    ObjectType,
     OpenQuestion,
     Req,
     SpecObject,
@@ -47,26 +50,38 @@ def _dump(data: Any) -> str:
     return buffer.getvalue().rstrip("\n")
 
 
-def _mapping(obj: SpecObject) -> dict[str, Any]:
+def _mapping(obj: SpecObject, marked: dict[str, dict[str, list[str]]]) -> dict[str, Any]:
     if isinstance(obj, VisionSection):
         data = obj.model_dump(mode="json")
         keys = ["id", "type", "kind", "status"]
         keys += ["source"] if data.get("source") is not None else []
         return {k: data[k] for k in [*keys, "title", "body"]}
     data = obj.model_dump(mode="json", exclude_none=True)
-    return {k: v for k, v in data.items() if v != []}
+    return {k: v for k, v in data.items() if v != []} | marked.get(obj.id, {})
 
 
 @dataclass(frozen=True)
 class _View:
     objs: dict[str, SpecObject]
     sections: tuple[str, ...]  # vision.md order
+    marked: dict[str, dict[str, list[str]]]  # ID -> computed key -> locations
 
     @classmethod
     def of(cls, spec: Spec) -> "_View":
         objs = {oid: loaded.obj for oid, loaded in spec.index().items()}
         sections = tuple(o.obj.id for o in spec.objects if isinstance(o.obj, VisionSection))
-        return cls(objs, sections)
+        types = {oid: ObjectType(obj.type) for oid, obj in objs.items()}
+        return cls(objs, sections, locations_by_id(spec.markers, spec.root, types))
+
+    def locations(self, oid: str, level: int) -> list[str]:
+        """An object's location lines, one level under it: implements, then verifies."""
+        verbs = {key: verb for verb, key in MARKER_FIELDS.items()}
+        indent = "  " * (level + 1)
+        return [
+            f"{indent}{where} ({verbs[key]})"
+            for key, wheres in self.marked.get(oid, {}).items()
+            for where in wheres
+        ]
 
     def get(self, oid: str) -> SpecObject:
         if oid not in self.objs:
@@ -124,11 +139,14 @@ class _View:
         out.append(_text(self.objs[oid], level, oid == mark))
         for test in self.tests_of(oid):
             out.append(_text(self.objs[test], level + 1, test == mark))
+        out += self.locations(oid, level)
         if isinstance(self.objs[oid], Req):
             for comp in self.components_of(oid):
                 out.append(_text(self.objs[comp], level + 1, comp == mark))
+                out += self.locations(comp, level + 1)
                 for unit in self.units_of(comp):
                     out.append(_text(self.objs[unit], level + 2, unit == mark))
+                    out += self.locations(unit, level + 2)
         for child in self.reqs_under(oid):
             if child not in seen:
                 seen.add(child)
@@ -150,7 +168,8 @@ class _View:
 
 def show_object(spec: Spec, oid: str) -> str:
     """The object as one YAML mapping."""
-    return _dump(_mapping(_View.of(spec).get(oid)))
+    view = _View.of(spec)
+    return _dump(_mapping(view.get(oid), view.marked))
 
 
 def tree_lines(spec: Spec, oid: str) -> list[str]:
@@ -162,13 +181,14 @@ def tree_lines(spec: Spec, oid: str) -> list[str]:
             o.id for o in view.objs.values() if isinstance(o, Story) and oid in o.vision
         )
         out = [_text(obj, 0, True)]
+        bare = replace(view, marked={})
         for sid in citing:
-            out += view.story_tree(sid, oid, header=False, level=1)
+            out += bare.story_tree(sid, oid, header=False, level=1)
         return out
     if isinstance(obj, Story | Req | Test | Arch | Design):
         stories = view.stories_of(obj)
         if not stories:
-            return [_text(obj, 0, True)]
+            return [_text(obj, 0, True), *view.locations(oid, 0)]
         return [line for sid in stories for line in view.story_tree(sid, oid)]
     return [_text(obj, 0, True)] + [_text(view.objs[t], 1) for t in view.linked(obj)]
 
@@ -201,7 +221,7 @@ def context_items(spec: Spec, story_id: str) -> list[dict[str, Any]]:
     asked = sorted(
         o.id for o in view.objs.values() if isinstance(o, OpenQuestion) and {*ids} & {*o.affects}
     )
-    return [_mapping(view.objs[i]) for i in [*ids, *asked]]
+    return [_mapping(view.objs[i], view.marked) for i in [*ids, *asked]]
 
 
 def dump_context(items: list[dict[str, Any]]) -> str:

@@ -19,7 +19,19 @@ origo is a uv project. `SPEC_DIR` defaults to `spec/`. Every command that takes 
 - `uv run origo show ID [SPEC_DIR]`, `uv run origo tree ID [SPEC_DIR]`: print one object, or the tree around it.
 - `uv run origo context STORY_ID [SPEC_DIR]`: print the slice of the spec a story needs.
 - `uv run origo list [--type T] [--status S] [--affects ID] [SPEC_DIR]`: list objects by type, status and affected ID.
-- `uv run origo compile [SPEC_DIR] [-o OUT_DIR]`: write the spec as a Sphinx-Needs project.
+- `uv run origo compile [SPEC_DIR] [-o OUT_DIR]`: write the spec as a Sphinx-Needs project; a compile that creates its output directory writes a `.gitignore` holding `*` into the topmost directory it creates.
+
+## Markers
+
+Code and tests point to what they implement and verify with a marker in a comment: `origo: implements DESIGN_…` or `origo: verifies REQ_…`.
+
+- `implements` names a design unit. `verifies` names a story, requirement, component or design unit.
+- Any comment syntax works (`#`, `//`, `/* … */`, `<!-- … -->`). One marker lists several IDs (`origo: verifies REQ_A_EXAMPLE, REQ_B_EXAMPLE`), and several markers may stand on one line.
+- In Python, `@pytest.mark.verifies("REQ_…")` counts as a `verifies` marker.
+- IDs ending in `_EXAMPLE` are placeholders and are ignored.
+- Every command that loads the spec (`validate`, `show`, `tree`, `context`, `list`, `compile`) reads the markers of the files git lists under the project root, tracked and untracked but not ignored, except `spec/` and `docs/design/`. Outside a git repository it reads none and gives no finding.
+- `show` and `context` print `implemented_in` and `verified_in` (`path:line`), `tree` prints the locations under their objects, and the site shows them on the needs.
+- Findings: `marker-target` (error: the ID does not exist or has a type the verb does not accept), `code-ahead-of-design` (warning: `implements` of a design unit that is not approved) and `marker-scan` (warning: git could not list the files).
 
 ## Make targets
 

@@ -264,10 +264,12 @@ def test_unquoted_digit_reference_is_a_schema_error(make_spec):
 @pytest.mark.verifies("REQ_FINDING_FORMAT")
 def test_rules_are_registered():
     assert sorted(r.id for r in RULES) == [
+        "code-ahead-of-design",
         "duplicate-id",
         "file-placement",
         "implemented-by",
         "link-target",
+        "marker-target",
         "parent-cycle",
     ]
     assert all(r.id in RULE_SEVERITY for r in RULES)
