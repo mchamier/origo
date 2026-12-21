@@ -4,6 +4,7 @@ import html
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 from support.specs import MINIMAL, git_init, marker
@@ -96,12 +97,25 @@ ARCHITECTURE = """\
   title: Booking service
   status: approved
   satisfies: [REQ_NO_DOUBLE_BOOKING]
+  uses: [ARCH_CALENDAR]
+  location: [src]
   acceptance:
     - given: a slot already booked
       when: the service checks a second booking of it
       then: the service refuses the second booking
   failure_cases:
     - a calendar that cannot be reached blocks every new booking
+- id: ARCH_CALENDAR
+  type: arch
+  title: Calendar service
+  status: approved
+  satisfies: [REQ_NO_DOUBLE_BOOKING]
+  acceptance:
+    - given: a slot is asked for
+      when: the calendar is read
+      then: the calendar answers with the slot's state
+  failure_cases:
+    - a slot read while the calendar is down gets no answer
 """
 
 UNITS = """\
@@ -170,11 +184,53 @@ def sphinx_build(src: Path, out: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, capture_output=True, text=True)
 
 
-def site_text(out: Path) -> str:
-    """The text of index.html: tags removed, entities decoded, blank lines collapsed."""
-    raw = (out / "index.html").read_text(encoding="utf-8")
+def site_text(out: Path, page: str = "index.html") -> str:
+    """The text of a page: tags removed, entities decoded, blank lines collapsed."""
+    raw = (out / page).read_text(encoding="utf-8")
     lines = [line.rstrip() for line in html.unescape(re.sub(r"<[^>]+>", "", raw)).splitlines()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+
+
+class _Tables(HTMLParser):
+    """Collect every table of a page as its caption and its rows of cell texts."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tables: list[tuple[str, list[list[str]]]] = []
+        self._caption: str | None = None
+        self._cell: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "table":
+            self.tables.append(("", []))
+        elif tag == "caption":
+            self._caption = ""
+        elif tag == "tr" and self.tables:
+            self.tables[-1][1].append([])
+        elif tag in ("th", "td") and self.tables and self.tables[-1][1]:
+            self._cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "caption" and self._caption is not None:
+            text = " ".join(self._caption.split()).removesuffix("¶").strip()  # the permalink
+            self.tables[-1] = (text, self.tables[-1][1])
+            self._caption = None
+        elif tag in ("th", "td") and self._cell is not None:
+            self.tables[-1][1][-1].append(" ".join("".join(self._cell).split()))
+            self._cell = None
+
+    def handle_data(self, data: str) -> None:
+        if self._caption is not None:
+            self._caption += data
+        elif self._cell is not None:
+            self._cell.append(data)
+
+
+def table_rows(out: Path, page: str, caption: str) -> list[list[str]]:
+    """The cell texts of the table with this caption, header row first."""
+    parser = _Tables()
+    parser.feed((out / page).read_text(encoding="utf-8"))
+    return next(rows for text, rows in parser.tables if text == caption)
 
 
 def need_block(text: str, nid: str) -> str:

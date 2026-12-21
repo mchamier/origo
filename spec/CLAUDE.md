@@ -82,12 +82,12 @@ Success measures:
 | story | `id`, `type`, `title`, `status`, `vision` | `description`, `source`, `actor` (the "as a"), `want`, `so_that`, `significance`, `uses_screen`, `acceptance`, `failure_cases`, `implemented_by` |
 | req | `id`, `type`, `title`, `status`, `parent` | `description`, `source`, `criticality`, `acceptance`, `failure_cases`, `implemented_by` |
 | test | `id`, `type`, `title`, `status`, `verifies` | `description`, `source`, `criticality`, `acceptance`, `failure_cases`, `implemented_by` |
-| arch | `id`, `type`, `title`, `status`, `satisfies` | `description`, `source`, `acceptance`, `failure_cases` |
+| arch | `id`, `type`, `title`, `status`, `satisfies` | `description`, `source`, `acceptance`, `failure_cases`, `uses`, `location` |
 | design | `id`, `type`, `title`, `status`, `part_of` | `description`, `source`, `acceptance`, `failure_cases` |
 | open_question | `id`, `type`, `title`, `status` | `description`, `source`, `resolution`, `alternatives`, `rationale`, `affects` |
 
 - `criticality` is `low`, `medium` or `high`; `significance` is `must`, `should` or `could`.
-- `acceptance` is a list of items with exactly `given`, `when` and `then`, all three required. `failure_cases` and `alternatives` are lists of texts, link fields follow the link table, and every other attribute holds one text. An unquoted boolean, integer, float or `YYYY-MM-DD` date is not text and is a `schema` error there, while `yes` and `no` stay text; quoting makes any value text.
+- `acceptance` is a list of items with exactly `given`, `when` and `then`, all three required. `failure_cases` and `alternatives` are lists of texts, a component's `location` is a list of paths (REQ_ARCH_LOCATION), link fields follow the link table, and every other attribute holds one text. An unquoted boolean, integer, float or `YYYY-MM-DD` date is not text and is a `schema` error there, while `yes` and `no` stay text; quoting makes any value text.
 - A null, empty or whitespace-only value counts as missing: fine where the attribute is optional, a `schema` error where it is required. A bare `actor:` is the same as no `actor`.
 - A missing `actor`, `want`, `so_that` or `significance` on a story is a gap, caught in review.
 - A plain YAML scalar ends at `: ` (colon and space) or at ` #`, also on a continuation line of a long description. Quote such a value or reword it; otherwise the hook reports a `yaml-syntax` error at that line.
@@ -120,9 +120,10 @@ Success measures:
 | `affects` | open_question | any type, vision included | 0..n | `affected_by` |
 | `satisfies` | arch | req | 1..n | `satisfied_by` |
 | `part_of` | design | arch | exactly one ID, never a list | `units` |
+| `uses` | arch | arch | 0..n | `used_by_components` |
 | `implemented_by` (code references, not ID links) | story, req, test | `path[::symbol]`, never a commit; where a path may point is REQ_RULE_IMPLEMENTED_BY_EXISTS | 0..n | none |
 
-List-valued fields in this table, `implemented_by` included, also accept a single scalar, and a null one counts as empty. Every ID in a link must match the ID pattern, so write `vision` as a flow list, `[A, B]`: without the brackets, `A, B` is one invalid ID.
+List-valued fields in this table, `implemented_by` included, also accept a single scalar, and a null one counts as empty. `location` holds paths under the project root, each a file or a directory, with `/` as the separator, not IDs, code references or code locations (REQ_ARCH_LOCATION). Every ID in a link must match the ID pattern, so write `vision` as a flow list, `[A, B]`: without the brackets, `A, B` is one invalid ID.
 
 ## Example
 

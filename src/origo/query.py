@@ -3,6 +3,7 @@
 The functions are read-only. They take a loaded `Spec` and raise `QueryError` for a bad ID.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from io import StringIO
 from pathlib import Path
@@ -25,7 +26,7 @@ from origo.model import (
     VisionSection,
     links_of,
 )
-from origo.store import LeftOut, Spec
+from origo.store import LeftOut, LoadedObject, Spec
 
 _FILE_RULES = ("yaml-syntax", "file-shape", "encoding")
 _NO_DESIGN_PREFIXES = ("ROLE", "SCREEN", "OQ")  # a tree for these loads no design file
@@ -110,6 +111,15 @@ class _View:
         return sorted(
             o.id for o in self.objs.values() if isinstance(o, Arch) and req_id in o.satisfies
         )
+
+    def users_of(self, arch_id: str) -> list[str]:
+        """The components whose uses names this one, in ID order."""
+        return sorted(o.id for o in self.objs.values() if isinstance(o, Arch) and arch_id in o.uses)
+
+    def used_by(self, comps: list[str]) -> list[str]:
+        """The loaded components that the uses of these components name, without these."""
+        named = {u for c in comps for u in getattr(self.objs[c], "uses", [])}
+        return sorted(u for u in named - set(comps) if isinstance(self.objs.get(u), Arch))
 
     def units_of(self, arch_id: str) -> list[str]:
         return sorted(
@@ -216,12 +226,38 @@ def context_items(spec: Spec, story_id: str) -> list[dict[str, Any]]:
         o.id for o in view.objs.values() if isinstance(o, Test) and wanted & {*o.verifies}
     )
     comps = sorted({c for r in reqs for c in view.components_of(r)})
+    used = view.used_by(comps)
     units = sorted({u for c in comps for u in view.units_of(c)})
-    ids = [*view.cited_sections(story), story_id, *people, *reqs, *comps, *units, *tests]
+    ids = [*view.cited_sections(story), story_id, *people, *reqs, *comps, *used, *units, *tests]
     asked = sorted(
         o.id for o in view.objs.values() if isinstance(o, OpenQuestion) and {*ids} & {*o.affects}
     )
     return [_mapping(view.objs[i], view.marked) for i in [*ids, *asked]]
+
+
+def _component_questions(view: _View) -> list[OpenQuestion]:
+    comps = {oid for oid, obj in view.objs.items() if isinstance(obj, Arch)}
+    return sorted(
+        (o for o in view.objs.values() if isinstance(o, OpenQuestion) and comps & {*o.affects}),
+        key=lambda o: o.id,
+    )
+
+
+def component_questions(spec: Spec) -> list[OpenQuestion]:
+    """Every loaded open question, open or resolved, whose affects names a loaded component."""
+    return _component_questions(_View.of(spec))
+
+
+def architecture_items(spec: Spec) -> list[dict[str, Any]]:
+    """The mappings of REQ_QUERY_ARCHITECTURE: the components, then the questions that bind them."""
+    view = _View.of(spec)
+    items: list[dict[str, Any]] = []
+    for oid in sorted(o for o, obj in view.objs.items() if isinstance(obj, Arch)):
+        users = view.users_of(oid)
+        items.append(
+            _mapping(view.objs[oid], view.marked) | ({"used_by_components": users} if users else {})
+        )
+    return items + [_mapping(q, view.marked) for q in _component_questions(view)]
 
 
 def dump_context(items: list[dict[str, Any]]) -> str:
@@ -252,12 +288,18 @@ def _reached(item: LeftOut, ids: set[str]) -> bool:
     )
 
 
-def expand_printed(spec: Spec, ids: set[str]) -> set[str]:
-    """The printed IDs plus those that would have been printed had every item loaded."""
+def expand_printed(spec: Spec, ids: set[str], uses_of: Collection[str] = ()) -> set[str]:
+    """The printed IDs plus those that would have been printed had every item loaded.
+
+    A `uses` link counts only from a component in `uses_of`."""
     objs = _View.of(spec).objs
     grown = set(ids)
     for oid in ids & objs.keys():
-        grown |= {t for _, t in links_of(objs[oid]) if t not in objs}
+        grown |= {
+            t
+            for field, t in links_of(objs[oid])
+            if t not in objs and (field != "uses" or oid in uses_of)
+        }
     grown |= {i.id for i in spec.left_out if _reached(i, ids)}
     return grown
 
@@ -275,18 +317,32 @@ def _ranges(spec: Spec, ids: set[str]) -> list[tuple[Path, int, float]]:
     return out
 
 
-def _design_files(spec: Spec, ids: set[str]) -> set[Path]:
-    """The files that hold the components of a printed requirement and the units of a component."""
-    files = {spec.design_dir / f"{oid}.yaml" for oid in ids if oid.startswith("ARCH_")}
+def _satisfies(spec: Spec, oid: str) -> tuple[str, ...]:
+    found = spec.first(oid)
+    obj = found.obj if isinstance(found, LoadedObject) else found
+    return tuple(obj.satisfies) if isinstance(obj, Arch | LeftOut) else ()
+
+
+def _design_files(spec: Spec, ids: set[str], requested: str | None) -> set[Path]:
+    """The files that hold the components of a printed requirement and the units of a component
+    that is the requested ID or satisfies a printed requirement, not those of a used component."""
+    files = {
+        spec.design_dir / f"{oid}.yaml"
+        for oid in ids
+        if oid.startswith("ARCH_") and (oid == requested or ids & {*_satisfies(spec, oid)})
+    }
     if any(oid.startswith("REQ_") for oid in ids):
         files.add(spec.design_dir / _ARCHITECTURE)
     return files
 
 
-def _holding_files(spec: Spec, ids: set[str], with_design: bool) -> set[Path]:
+def _holding_files(
+    spec: Spec, ids: set[str], requested: str | None, with_design: bool, whole: bool
+) -> set[Path]:
     files = {where.path for oid, _, where in spec.occurrences() if oid in ids}
     files.update(home for oid in ids if (home := _home_file(spec, oid)) is not None)
-    return files | (_design_files(spec, ids) if with_design else set())
+    files |= {spec.design_dir / _ARCHITECTURE} if whole else set()
+    return files | (_design_files(spec, ids, requested) if with_design else set())
 
 
 def _home_file(spec: Spec, oid: str) -> Path | None:
@@ -304,10 +360,12 @@ def blocking_findings(
     ids: set[str],
     requested: str | None,
     with_design: bool = False,
+    whole_architecture: bool = False,
 ) -> list[Finding]:
     """The errors that touch the slice: they name or lie in a printed object, or break its file."""
     ranges = _ranges(spec, ids)
-    holders = _holding_files(spec, ids | ({requested} if requested else set()), with_design)
+    wanted = ids | ({requested} if requested else set())
+    holders = _holding_files(spec, wanted, requested, with_design, whole_architecture)
 
     def inside(finding: Finding) -> bool:
         line = finding.location.line

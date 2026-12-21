@@ -235,8 +235,9 @@
     lists, such as GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, which git sets for a hook,
     also in a linked worktree; other variables, such as GIT_CONFIG_GLOBAL, stay. When the
     spec directory or its project.yaml is missing, nothing is scanned. The scan never
-    raises. It is part of loading the spec, so origo validate, show, tree, context, list
-    and compile see the same markers, and the same files give the same markers. A marker's
+    raises. It is part of loading the spec, so origo validate, show, tree, context, list,
+    architecture and compile see the same markers, and the same files give the same
+    markers. A marker's
     location, its file and line, is written as REQ_QUERY_CODE_LOCATIONS says.
   parent: STORY_MARK_CODE
   criticality: high
@@ -252,7 +253,8 @@
     when git cannot list a repository, and binary files skipped: Marcin, 2026-12-16,
     mark-code review gate (OQ_MARK_CODE_EDGE_CASES); docs/design/, symbolic links,
     submodules, unreadable files, the timeout, the GIT_ variables, no scan without a spec,
-    acceptance and failure_cases: AI proposal"
+    origo architecture among the commands (STORY_SOURCE_STRUCTURE), acceptance and
+    failure_cases: AI proposal"
   acceptance:
     - given: "a git repository whose spec holds DESIGN_A, with a tracked src/a.py and an
         untracked src/b.py that git does not ignore, each with `# origo: implements

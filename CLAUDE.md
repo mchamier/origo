@@ -21,9 +21,9 @@ origo is an AI spec framework. A non-technical author describes an app in conver
 ## Commands
 
 - `uv run origo validate [--format text|json] [SPEC_DIR]`: check a spec directory and print its findings. It also reads the `origo: implements` and `origo: verifies` markers in the files git lists under the project root and checks their IDs (`origo: implements DESIGN_…`, `origo: verifies REQ_…`).
-- `uv run origo show ID [SPEC_DIR]`, `uv run origo tree ID [SPEC_DIR]`, `uv run origo context STORY_EXAMPLE [SPEC_DIR]`, `uv run origo list [--type T] [--status S] [--affects ID] [SPEC_DIR]`: print one object, the tree around it, a story's slice or a filtered list instead of reading whole spec files. `show` and `context` add `implemented_in` and `verified_in`, the `path:line` locations that markers link to, and `tree` prints them under their objects.
+- `uv run origo show ID [SPEC_DIR]`, `uv run origo tree ID [SPEC_DIR]`, `uv run origo context STORY_EXAMPLE [SPEC_DIR]`, `uv run origo architecture [SPEC_DIR]`, `uv run origo list [--type T] [--status S] [--affects ID] [SPEC_DIR]`: print one object, the tree around it, a story's slice (its components and the components they use included), the overview of the components with their `uses` both ways and the questions that bind them, or a filtered list instead of reading whole spec files. `show` and `context` add `implemented_in` and `verified_in`, the `path:line` locations that markers link to, and `tree` prints them under their objects.
 - `make check`: lint, type check, tests and `origo validate` on `spec/`; must pass before every commit.
-- `make docs`: `origo compile [SPEC_DIR] [-o OUT_DIR]` writes the spec as a Sphinx-Needs project into `build/docs`, then `sphinx-build -W` builds the site into `build/html`; open `build/html/index.html`.
+- `make docs`: `origo compile [SPEC_DIR] [-o OUT_DIR]` writes the spec as a Sphinx-Needs project (with an Architecture page when the spec has a component) into `build/docs`, then `sphinx-build -W` builds the site into `build/html`; open `build/html/index.html`.
 - `make fmt`: format and auto-fix lint findings.
 - `make lint`, `make typecheck`, `make test`, `make validate`: the individual gates.
 - `uv run python tools/markers.py ID...`: the tests that carry a `verifies` marker for each ID.

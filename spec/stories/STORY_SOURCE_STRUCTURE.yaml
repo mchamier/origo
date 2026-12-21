@@ -1,0 +1,467 @@
+- id: STORY_SOURCE_STRUCTURE
+  type: story
+  title: Record where each component lives in the source tree and which components it uses
+  description: >-
+    A component records, as location, the paths of the source tree where its code lives,
+    and, as uses, the components its code depends on, such as those whose interfaces it
+    calls or whose types it imports. Cross-cutting decisions, such as the stack, the
+    layers and the error policy, are open questions whose affects names the components
+    they bind (OQ_SOURCE_STRUCTURE). One typed, checked source replaces prose that drifts
+    from the code: origo validate checks both attributes and warns when code implements a
+    design unit outside its component's location, origo architecture prints the whole
+    architecture with the questions that bind it, the site shows it on an Architecture
+    page, and origo context gives a coding agent the components that its story's
+    components use. A location that does not exist yet gives no finding, so an
+    architecture can be recorded before its code is written. Out of scope are a diagram of
+    components, checking uses against the imports in the code, rules on cycles or layers
+    in uses, nested components and globs in location; uses is a graph of components only,
+    and OQ_DEPENDENCY_GRAPH stays open for stories and requirements.
+  actor: [ROLE_ENGINEER, ROLE_CODING_AGENT]
+  want: to record for each component where its code lives and which components it uses,
+    and to read the whole architecture in one overview
+  so_that: where each component's code lives is checked against the implements markers in
+    the code instead of drifting from it, and a coding agent knows where a component's
+    code goes and which components that code depends on
+  vision: [VISION_AGENTS_ASSIST, VISION_TRACE_TO_CODE]
+  significance: should
+  status: approved
+  source: "Marcin, 2026-12-11, record-design plan amendment (OQ_SOURCE_STRUCTURE), for
+    location and uses on components, cross-cutting decisions as open questions and a
+    computed overview; Marcin, 2026-12-11, record-design review gate
+    (OQ_RECORD_DESIGN_EDGE_CASES), for location as one or more paths, each a file or a
+    directory; Marcin, 2026-12-17, branch 3 brainstorm, for the overview as a command and a
+    site table, with no diagram; the code-outside-component warning, the used components
+    in the context and the page only with components: AI call approved with the design,
+    Marcin, 2026-12-17; title, description, actor, want, so_that, significance, acceptance
+    and failure_cases: AI proposal"
+  acceptance:
+    - given: "a git repository whose spec holds VISION_X, STORY_A and STORY_B citing it,
+        REQ_A under STORY_A and REQ_B under STORY_B, and whose docs/design/ holds ARCH_A,
+        which satisfies REQ_A, with location [src/a] and uses [ARCH_B], ARCH_B, which
+        satisfies REQ_B, with location [src/b.py], and the approved DESIGN_A, part of
+        ARCH_A, with src/a/x.py whose line 1 is `# origo: implements DESIGN_A`"
+      when: the engineer runs origo validate
+      then: it reports no finding
+    - given: "the same project, where src/b.py's line 2 is also
+        `# origo: implements DESIGN_A`"
+      when: the engineer runs origo validate
+      then: it reports one code-outside-component warning at src/b.py:2, and the exit
+        status is 0
+    - given: the project of the first item
+      when: the coding agent runs origo architecture and origo context STORY_A
+      then: "origo architecture lists exactly ARCH_A and ARCH_B, and the mapping of ARCH_B
+        ends with used_by_components holding ARCH_A; origo context STORY_A lists ARCH_A,
+        then ARCH_B, then DESIGN_A"
+    - given: the project of the first item
+      when: it is compiled and built with sphinx-build -W
+      then: the build passes, and the site has an Architecture page whose table lists
+        ARCH_A with location src/a and uses ARCH_B, and ARCH_B
+  failure_cases:
+    - a location value that does not exist gives no finding
+    - an absolute location value, or one with a .. segment, gives a location-path error,
+      and origo compile refuses
+    - the same path in the location of two components gives a location-overlap error
+    - a component whose uses names itself gives a uses-self error, while ARCH_A using
+      ARCH_B and ARCH_B using ARCH_A gives no finding
+    - a project without components validates and queries as before, compiles the same
+      needs.json and an index.rst with no toctree, writes no Architecture page, and origo
+      architecture prints []
+    - outside a git repository no code-outside-component warning is given
+- id: REQ_ARCH_LOCATION
+  type: req
+  title: A component may name the files and directories where its code lives
+  description: >-
+    A component (REQ_ARCH_OBJECTS) may have location, the paths of the source tree where
+    its code lives. location is a list of texts, and a single text is accepted as a list
+    of one, as for the list-valued fields of the link table (REQ_LINK_TYPES). A null
+    location, an empty list and a single text that is empty or whitespace only count as
+    missing (REQ_OBJECT_TYPES); an empty or whitespace-only item of a list is a
+    location-path error (REQ_RULE_LOCATION_PATHS). Each item, a location value, is a path
+    to a file or a directory under the project root, the parent of SPEC_DIR
+    (REQ_VALIDATE_CLI), relative to it, with / as the separator. Which values are valid
+    and how two values are compared is REQ_RULE_LOCATION_PATHS. location holds paths: it
+    names no ID, so it is not a link; it names no symbol, so it is not a code reference,
+    the path[::symbol] of implemented_by (REQ_LINK_TYPES); and it names no line, so it is
+    not a code location, the path:line of REQ_QUERY_CODE_LOCATIONS. No other type has
+    location. origo show prints location as a list, also when it is written as a single
+    text. origo show, origo architecture, needs.json and the Architecture page give each
+    value as written, not normalised; only the rules read the normalised location paths
+    (REQ_RULE_LOCATION_PATHS).
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: high
+  implemented_by:
+  - src/origo/model.py
+  status: approved
+  source: "Marcin, 2026-12-11, record-design plan amendment (OQ_SOURCE_STRUCTURE), for an
+    optional location on a component; Marcin, 2026-12-11, record-design review gate
+    (OQ_RECORD_DESIGN_EDGE_CASES), for one or more paths under the project root, each a
+    file or a directory; the single text, the separator, location as neither a link, a
+    code reference nor a code location, the values shown as written, acceptance and
+    failure_cases: AI proposal"
+  acceptance:
+    - given: docs/design/architecture.yaml holding ARCH_A, which satisfies REQ_A, with
+        location [src/a, src/b.py], where src/a is a directory and src/b.py does not exist
+      when: the spec is loaded and origo validate runs
+      then: ARCH_A parses as an arch whose location holds src/a and src/b.py in that
+        order, and origo validate reports no finding
+    - given: "ARCH_A written with `location: src/a`"
+      when: origo show ARCH_A runs
+      then: "the mapping has `location: [src/a]` as a list"
+  failure_cases:
+    - a design unit, a requirement or a story with location gives a schema finding that
+      names location
+    - "a component with `location: [src/a, 42]` gives a schema finding that names
+      location, because 42 is not text"
+    - "a bare `location:`, `location: ' '` and `location: []` parse like no location and
+      give no finding, while `location: [' ']` gives one location-path error"
+    - "ARCH_A with `location: [./src/]` gives `location: [./src/]` in origo show, not
+      src"
+    - a component without location parses, and origo show prints no location key for it
+- id: REQ_RULE_LOCATION_PATHS
+  type: req
+  title: Each location value is a relative path that stays under the project root
+  description: >-
+    Each value of a component's location must be a path relative to the project root,
+    written with / as the separator, that stays under the root, with no .. segment, no
+    glob and no symbol. A value gives one location-path error at the component's item,
+    whose message names the value and what is wrong with it, when it is empty or
+    whitespace only; is absolute; has a .. segment, as .. and src/../src/a do; holds a
+    backslash, a double colon (::), an asterisk (*), a question mark (?) or a NUL byte;
+    leaves the project root once symbolic links are resolved, judged as
+    REQ_RULE_IMPLEMENTED_BY_EXISTS judges a path; or meets a loop when its symbolic links
+    are followed, on every Python version that origo supports
+    (OQ_SOURCE_STRUCTURE_EDGE_CASES). The asterisk and the question mark are the glob
+    characters it refuses; [ and ] are allowed, so app/[id]/page.tsx is a valid value.
+    Each value gives at most one such error. A value that does not exist gives no finding,
+    so the architecture can be recorded before its code. A valid value is then normalised
+    without reading the file system: its . segments, a trailing / and repeated / are
+    dropped, so ./src, src/ and src//. all become src, and a value with no segment left,
+    such as . or ./, becomes ., the project root, which is allowed. A symbolic link under
+    the root that points to another path under it gives no finding, and the value stays
+    the path of the link, not of its target, so it contains no marked file
+    (REQ_RULE_CODE_OUTSIDE_COMPONENT). Two values of one component that normalise to the
+    same path give no finding, and neither does a path under the spec directory or
+    docs/design/. A component's location paths are its valid values, normalised, each
+    once; REQ_RULE_LOCATION_OVERLAP and REQ_RULE_CODE_OUTSIDE_COMPONENT read only these.
+    Like every error, a location-path error makes origo validate exit with 1 and origo
+    compile refuse (REQ_COMPILE_PROJECT).
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: medium
+  implemented_by:
+  - src/origo/rules/source.py
+  status: approved
+  source: "the error for an absolute path or one that leaves the project root once
+    symbolic links are resolved, no finding for a path that does not exist, and no globs:
+    AI call approved with the design, Marcin, 2026-12-17, branch 3 brainstorm; the error
+    for a loop of symbolic links on every Python version: Marcin, 2026-12-18,
+    source-structure review gate (OQ_SOURCE_STRUCTURE_EDGE_CASES); the rule name, the
+    errors for an empty value, a .. segment, a backslash, a double colon, an asterisk, a
+    question mark and a NUL byte, [ and ] allowed, at most one error per value, the
+    normalisation, a symbolic link kept as written, a value listed twice, paths under the
+    spec directory or docs/design/, the location paths as what the later rules read,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A with location [src/a, /etc, ../x, src/*.py], where src/a does not
+        exist
+      when: origo validate runs
+      then: it reports exactly three location-path errors, each at ARCH_A's item, naming
+        /etc, ../x and src/*.py, and the exit status is 1
+    - given: ARCH_A with location [., ./src, src/, src//x, src/a.py, src/a.py]
+      when: origo validate runs
+      then: it reports no finding
+    - given: ARCH_A with location [./src/, src//x] and ARCH_B with location [src, src/x]
+      when: origo validate runs
+      then: it reports exactly two location-overlap errors, both at ARCH_B's item, one
+        naming src and one naming src/x, each naming ARCH_A
+  failure_cases:
+    - src/../src/a gives a location-path error, although it stays under the root
+    - a value of spaces only, or an empty text, as an item of the list gives a
+      location-path error
+    - >-
+      src\a gives a location-path error that names the backslash
+    - src/a.py::run gives a location-path error, because location names no symbol
+    - src/*.py and src/a?.py give location-path errors, because location takes no glob,
+      while app/[id]/page.tsx gives no finding
+    - a symbolic link src/out that points outside the project root gives a location-path
+      error for src/out and for src/out/x.py
+    - a value inside a loop of symbolic links, or one holding a NUL byte written as \0 in
+      a double-quoted YAML string, gives a location-path error and no traceback
+    - spec/stories and docs/design/ARCH_A.yaml give no finding
+    - a symbolic link src/link that points to src/a gives no finding
+- id: REQ_RULE_LOCATION_OVERLAP
+  type: req
+  title: No path lies in the location of two components
+  description: >-
+    A location path (REQ_RULE_LOCATION_PATHS) that the location of more than one loaded
+    component holds gives one location-overlap error on each of those components after
+    the first in ID order, at its item, whose message names the path and the first
+    component. Each shared path gives its own error. Nested paths give no finding: src/origo
+    in one component and src/origo/rules in another, or . in one and src in another, are
+    allowed. Components are flat (REQ_ARCH_OBJECTS), so the inner path is a part of the
+    tree carved out for another component, not a sub-component; which component a file
+    belongs to is REQ_RULE_CODE_OUTSIDE_COMPONENT's rule. Paths are compared after
+    normalisation and without reading the file system, so a symbolic link and its target
+    are two paths and give no finding. A component left out for a finding takes part in no
+    comparison; its own finding stands. Like every error, a location-overlap error makes
+    origo validate exit with 1 and origo compile refuse (REQ_COMPILE_PROJECT).
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: medium
+  implemented_by:
+  - src/origo/rules/source.py
+  status: approved
+  source: "the error for the same path in two components and nested paths as parts carved
+    out for another component: AI call approved with the design, Marcin, 2026-12-17,
+    branch 3 brainstorm; the rule name, one error per later component and shared path,
+    the message, left-out components, a symbolic link and its target as two paths,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A with location [src/a], ARCH_B with location [./src/a/] and ARCH_C with
+        location [src/a]
+      when: origo validate runs
+      then: it reports exactly two location-overlap errors, one at ARCH_B's item and one
+        at ARCH_C's, each naming src/a and ARCH_A
+    - given: ARCH_A with location [src/origo] and ARCH_B with location [src/origo/rules/]
+      when: origo validate runs
+      then: it reports no finding
+  failure_cases:
+    - ARCH_A with location [.] and ARCH_B with location [a] give no finding
+    - ARCH_A with location [src/a, src/a/] and ARCH_B with location [src/a] give one
+      location-overlap error, at ARCH_B
+    - ARCH_A with location [src/a, src/b] and ARCH_B with location [src/b, src/a] give two
+      location-overlap errors at ARCH_B, one naming src/a and one naming src/b
+    - ARCH_A with location [src/link], a symbolic link to src/a, and ARCH_B with location
+      [src/a] give no finding
+    - ARCH_A left out for a schema finding and ARCH_B, both with location [src/a], give
+      only ARCH_A's schema finding
+- id: REQ_RULE_USES_SELF
+  type: req
+  title: A component does not use itself
+  description: >-
+    A component whose uses (REQ_DESIGN_LINKS) names its own ID gives one uses-self error at
+    its item, whose message names the component. A missing target, or one of another
+    type, is a link-target error (REQ_RULE_LINK_TARGETS). A cycle of uses through two or
+    more components, such as ARCH_A using ARCH_B and ARCH_B using ARCH_A, gives no
+    finding: whether a layer may call another is a cross-cutting decision, recorded as an
+    open question (OQ_SOURCE_STRUCTURE), not checked. uses is not checked against the
+    imports in the code, which differ by language. Like every error, a uses-self error
+    makes origo validate exit with 1 and origo compile refuse (REQ_COMPILE_PROJECT).
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: low
+  implemented_by:
+  - src/origo/rules/source.py
+  status: approved
+  source: "the error for a component that uses itself and no finding for cycles: AI call
+    approved with the design, Marcin, 2026-12-17, branch 3 brainstorm; the rule name,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A with uses [ARCH_B, ARCH_A], where ARCH_B is a component
+      when: origo validate runs
+      then: it reports exactly one uses-self error, at ARCH_A's item, naming ARCH_A, and
+        the exit status is 1
+    - given: ARCH_A with uses [ARCH_B] and ARCH_B with uses [ARCH_A]
+      when: origo validate runs
+      then: it reports no finding
+  failure_cases:
+    - "ARCH_A with `uses: ARCH_A`, a single text, gives one uses-self error"
+    - ARCH_A with uses [ARCH_A, ARCH_A] gives one uses-self error
+    - ARCH_A whose uses names REQ_A gives a link-target error saying uses must target arch,
+      and no uses-self error
+- id: REQ_RULE_CODE_OUTSIDE_COMPONENT
+  type: req
+  title: Code that implements a design unit outside its component's location gives a
+    warning
+  description: >-
+    A file belongs to at most one component. Of the loaded components whose location paths
+    (REQ_RULE_LOCATION_PATHS) contain the file, it belongs to the one whose containing
+    path has the most segments, and a tie, the same path in two components
+    (REQ_RULE_LOCATION_OVERLAP), goes to the smallest ID; a component left out for a
+    finding owns no file. A path contains a file when it equals the file's path from the
+    project root, as the marker scan gives it (REQ_MARKER_SCAN_SCOPE), or is a prefix of
+    that path that ends where a segment ends, so src/origo contains src/origo/x.py but not
+    src/origo_x.py; the path . has no segment and contains every file. The rule is the
+    same for files and directories, so a path that does not exist yet needs no kind. Paths
+    are compared as text: the scan skips symbolic links and gives a file only by its own
+    path, so a location path that is a symbolic link, or runs through one, contains no
+    marked file. An implements marker in a file F that names a loaded design unit X, whose
+    part_of names a loaded component C with at least one location path, gives a
+    code-outside-component warning at F and the marker's line, with no object ID
+    (REQ_FINDING_FORMAT), when F belongs to no component or to another one. Its message
+    names X, C and C's location paths and, when F belongs to another component, that
+    component. Each line that names X in an implements marker gives one warning. There is
+    no check when C has no location path, when the marker names a missing or left-out
+    unit, or when X's part_of names a missing or left-out ID or an ID of another type;
+    their own findings stand. verifies markers are not checked, since a test may lie
+    anywhere. Only the markers that the scan reads count, so outside a git repository the
+    rule gives no finding. The warning does not depend on the unit's status, which
+    REQ_RULE_CODE_AHEAD_OF_DESIGN judges apart. Warnings keep the exit status of origo
+    validate at 0 (REQ_VALIDATE_CLI), and origo compile writes the project
+    (REQ_COMPILE_PROJECT).
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: medium
+  implemented_by:
+  - src/origo/rules/source.py
+  status: approved
+  source: "the warning for code outside its design unit's component, none for a component
+    without location, none outside a git repository, ownership by the longest containing
+    path and whole-segment prefixes: AI call approved with the design, Marcin,
+    2026-12-17, branch 3 brainstorm; the rule name, segments as the measure, the tie,
+    left-out components, paths compared as the scan gives them, the message, the cases
+    without a check, verifies markers left out, the warning apart from status, acceptance
+    and failure_cases: AI proposal"
+  acceptance:
+    - given: "a git repository whose docs/design/ holds ARCH_A with location [src/a],
+        ARCH_B with location [src/b.py] and the approved DESIGN_A, part of ARCH_A, and
+        src/a/x.py whose line 1 is `# origo: implements DESIGN_A`"
+      when: origo validate runs
+      then: it reports no finding
+    - given: "the same project, where src/b.py's line 2 is also
+        `# origo: implements DESIGN_A`"
+      when: origo validate runs
+      then: "it reports one code-outside-component warning at src/b.py:2 with no object,
+        whose message names DESIGN_A, ARCH_A, src/a and ARCH_B, the summary line is
+        `0 error(s), 1 warning(s)`, and the exit status is 0"
+    - given: "a git repository with ARCH_A with location [src/origo], ARCH_B with location
+        [src/origo/rules], the approved DESIGN_A, part of ARCH_A, and the approved
+        DESIGN_B, part of ARCH_B, and src/origo/rules/x.py whose line 1 is
+        `# origo: implements DESIGN_A` and whose line 2 is `# origo: implements DESIGN_B`"
+      when: origo validate runs
+      then: it reports exactly one code-outside-component warning, at
+        src/origo/rules/x.py:1
+  failure_cases:
+    - a marker for DESIGN_A in src/c.py, which no location path contains, gives the
+      warning, and its message names DESIGN_A and ARCH_A
+    - with ARCH_A's location [src/origo], a marker for DESIGN_A in src/origo_x.py gives the
+      warning
+    - with ARCH_A's location [.] and ARCH_B's [a], a marker in a/x.py for a unit of ARCH_A
+      gives the warning, and one for a unit of ARCH_B gives none
+    - with src/a in the location of both ARCH_A and ARCH_B, a file under src/a belongs to
+      ARCH_A, so a marker there for a unit of ARCH_B gives the warning beside the
+      location-overlap error
+    - markers for the units of a component without location give no warning, wherever
+      they are
+    - with ARCH_A's location [src/link], where src/link is a symbolic link to src/a, a
+      marker for DESIGN_A in src/a/x.py gives the warning
+    - with ARCH_B left out for a schema finding and holding location [src/b.py], a marker
+      for DESIGN_A in src/b.py gives the warning, which names no other component, beside
+      ARCH_B's schema finding
+    - a component whose only location value is /etc gives its location-path error, and
+      markers for its units give no warning
+    - a marker that names DESIGN_A, left out for a schema finding, gives only that finding
+    - DESIGN_A whose part_of names a missing ID or a requirement gives only its
+      link-target error, and DESIGN_A whose part_of names a component left out for a
+      schema finding gives no warning
+    - "`# origo: verifies DESIGN_A` in src/b.py gives no finding"
+    - "`# origo: implements DESIGN_A, DESIGN_A` in src/b.py gives one warning, and the same
+      line in two files gives two"
+    - DESIGN_A with status proposed_by_ai, implemented in src/b.py, gives a
+      code-ahead-of-design and a code-outside-component warning at the same line
+    - the same project outside a git repository gives no warning
+- id: REQ_QUERY_ARCHITECTURE
+  type: req
+  title: origo architecture prints every component and the questions that bind them
+  description: >-
+    `origo architecture [SPEC_DIR]` prints the whole architecture as one YAML list. First
+    come every component, in ID order (REQ_QUERY_LIST), each the mapping that origo show
+    prints (REQ_QUERY_SHOW, REQ_QUERY_CODE_LOCATIONS), with location and uses as lists,
+    followed by the key used_by_components, the incoming title of uses (REQ_DESIGN_LINKS),
+    holding the IDs of the components whose uses names it, in ID order. That key is the
+    mapping's last and is absent when no component uses the component; origo show prints
+    no incoming link, so the command computes it. Then come every open question, open or
+    resolved, whose affects names a component, in ID order, each the mapping that origo
+    show prints. A spec without components prints [] and exits with 0. The command prints
+    no design unit and no requirement: origo context and origo tree give a story's or a
+    requirement's slice. Which findings block it is REQ_QUERY_ERRORS's rule. SPEC_DIR
+    defaults to spec, as for origo validate. The same spec gives byte-identical output.
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: medium
+  implemented_by:
+  - src/origo/query.py
+  - src/origo/cli.py
+  status: approved
+  source: "Marcin, 2026-12-11, record-design plan amendment (OQ_SOURCE_STRUCTURE), for an
+    overview that origo computes from the components and the questions that affect them;
+    Marcin, 2026-12-17, branch 3 brainstorm, for the overview as a command; the command's
+    name, its output, the key name, acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A and ARCH_C, each with uses [ARCH_B], the component ARCH_B, OQ_A open
+        and affecting ARCH_A, OQ_B resolved and affecting REQ_A and ARCH_B, and OQ_C
+        affecting only REQ_A
+      when: origo architecture runs twice
+      then: "both outputs are byte-identical and list exactly ARCH_A, ARCH_B, ARCH_C, OQ_A
+        and OQ_B, in that order; the mapping of ARCH_B ends with used_by_components holding
+        ARCH_A and ARCH_C, in that order; the mappings of ARCH_A and ARCH_C have no
+        used_by_components; and the exit status is 0"
+    - given: a valid spec without components
+      when: origo architecture runs
+      then: stdout is [], stderr is empty, and the exit status is 0
+  failure_cases:
+    - ARCH_A with uses [ARCH_B] and ARCH_B with uses [ARCH_A] list each once, with
+      used_by_components holding ARCH_B at ARCH_A and ARCH_A at ARCH_B
+    - in a git repository, a component that test code verifies ends with verified_in and
+      then used_by_components, when another component uses it
+    - an unknown option prints the usage to stderr and exits with status 2
+- id: REQ_COMPILE_ARCHITECTURE_PAGE
+  type: req
+  title: The site has an Architecture page when the spec has a component
+  description: >-
+    When the spec has a component, origo compile also writes architecture.rst into
+    OUT_DIR, a page titled Architecture, and index.rst names it in a toctree, so the page
+    is reached from the index. The page holds a needtable captioned Components, of the
+    needs of type arch, with the columns id, title, status, satisfies, location, uses and
+    used_by_components, the incoming uses; then a needtable captioned Questions that bind
+    the components, of the open questions, open or resolved, whose affects names a
+    component, with the columns id, title, status and affects
+    (OQ_SOURCE_STRUCTURE_EDGE_CASES). When no open question affects a component, that
+    needtable shows the sentence `No open question binds a component.` in place of its
+    table and caption (OQ_ARCHITECTURE_PAGE_EMPTY). Each table is sorted by ID as a
+    needtable sorts, ignoring letter case, so ARCH_A_B comes before ARCH_AB, unlike the ID order of
+    REQ_QUERY_LIST, and its column headers are those that Sphinx-Needs gives, such as Used
+    By Components. The page imports no need; the needs come from the needimport of
+    index.rst (REQ_COMPILE_PROJECT). location is a need option and uses a link type, both
+    derived from the model (REQ_SPHINX_CONFIG_FROM_MODEL), so each component's need shows
+    its location and the components it uses, and a component's need shows the components
+    that use it under used_by_components. With no component, origo compile writes no
+    architecture.rst, removes one that an earlier run left in OUT_DIR, and writes an
+    index.rst with no toctree, so needs.json and index.rst stay as REQ_COMPILE_PROJECT
+    alone gives them; conf.py, which derives from the model, declares location and uses
+    for every spec. A compile that refuses removes architecture.rst too
+    (REQ_COMPILE_PROJECT). sphinx-build -W passes with the page and without it, and the
+    page's text shows literally (REQ_DOCS_BUILD_CLEAN). The same spec gives a
+    byte-identical page.
+  parent: STORY_SOURCE_STRUCTURE
+  criticality: medium
+  implemented_by:
+  - src/origo/docs_project.py
+  status: approved
+  source: "Marcin, 2026-12-17, branch 3 brainstorm, for the overview as a table on the
+    site, with no diagram; the page only when the spec has a component: AI call approved
+    with the design, Marcin, 2026-12-17; the columns satisfies and affects and the two
+    captions: Marcin, 2026-12-18, source-structure review gate
+    (OQ_SOURCE_STRUCTURE_EDGE_CASES); the sentence in place of an empty questions' table,
+    an AI proposal Marcin chose: Marcin, 2026-12-21, source-structure plan amendment
+    (OQ_ARCHITECTURE_PAGE_EMPTY); the page's name, the toctree, the other columns,
+    the questions' table, the sort and the headers, the removal of an earlier page,
+    acceptance and failure_cases: AI proposal"
+  acceptance:
+    - given: ARCH_A satisfying REQ_A, with location [src/a] and uses [ARCH_B], ARCH_B
+        satisfying REQ_B, with location [src/b.py], and OQ_A affecting ARCH_B
+      when: the spec is compiled twice and built with sphinx-build -W
+      then: "both architecture.rst files are byte-identical, index.rst names architecture
+        in a toctree, and the build passes; the Architecture page shows the captions
+        Components and Questions that bind the components, its components' table lists
+        ARCH_A with REQ_A, src/a and ARCH_B in its row and ARCH_B with REQ_B, src/b.py and
+        ARCH_A under Used By Components, and its questions' table lists OQ_A with ARCH_B;
+        and the need of ARCH_A shows ARCH_B under uses, and that of ARCH_B shows ARCH_A
+        under used_by_components"
+    - given: a spec without components
+      when: it is compiled and built with sphinx-build -W
+      then: OUT_DIR holds no architecture.rst, index.rst holds no toctree, and the build
+        passes
+  failure_cases:
+    - a compile of a spec without components into an OUT_DIR where an earlier compile
+      wrote architecture.rst removes that file, and sphinx-build -W passes
+    - a spec whose components no open question affects shows the sentence `No open
+      question binds a component.` and not the caption Questions that bind the
+      components, and sphinx-build -W passes
+    - a location value that holds RST markup, such as `x` or |x|, shows literally on the
+      page

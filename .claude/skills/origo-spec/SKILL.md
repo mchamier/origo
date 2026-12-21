@@ -25,7 +25,7 @@ Make every spec change follow origo's conventions, so that the validator and the
 
 ## Workflow
 
-1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`. A component (`arch`) goes in `docs/design/architecture.yaml` and a design unit in `docs/design/<ARCH id>.yaml`, under the project root.
+1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`. A component (`arch`) goes in `docs/design/architecture.yaml` and a design unit in `docs/design/<ARCH id>.yaml`, under the project root. A component may name `location` (paths) and `uses` (`ARCH` IDs).
 2. Pick the ID: the type's prefix plus a semantic name. Check it is unique with `grep -rn "id: <ID>" spec docs/design`.
 3. Fill in the fields:
    - title

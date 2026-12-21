@@ -56,19 +56,22 @@
     responsibilities and interfaces in prose, source, and acceptance and failure_cases,
     the criteria that tests of the component check. Its ID has the prefix ARCH
     (REQ_ID_FORMAT). Components are flat: a component is part of no other component, and
-    its interfaces are not objects of their own. Where a component lives in the source tree
-    and which components it uses are added later (OQ_SOURCE_STRUCTURE). The status values
-    and the value rules are those of REQ_OBJECT_TYPES, and a component is approved on its
-    own, also while a requirement it satisfies is not.
+    its interfaces are not objects of their own. A component may also have location, the
+    paths of the source tree where its code lives (REQ_ARCH_LOCATION), and uses, the
+    components it depends on (REQ_DESIGN_LINKS). The status values and the value rules
+    are those
+    of REQ_OBJECT_TYPES, and a component is approved on its own, also while a requirement
+    it satisfies is not.
   parent: STORY_RECORD_DESIGN
   criticality: high
   status: approved
   implemented_by: [src/origo/model.py]
   source: "Marcin, 2026-12-11, M1 brainstorm, for the arch type; Marcin, 2026-12-11,
-    record-design plan amendment, for flat components without location and uses; Marcin,
-    2026-12-11, record-design review gate, for acceptance and failure_cases on a component
-    (OQ_RECORD_DESIGN_EDGE_CASES); the other attributes, approval on its own, and the
-    acceptance and failure_cases of this requirement: AI proposal"
+    record-design plan amendment, for flat components, and for location and uses on them
+    (OQ_SOURCE_STRUCTURE); Marcin, 2026-12-11, record-design review gate, for acceptance
+    and failure_cases on a component (OQ_RECORD_DESIGN_EDGE_CASES); the other attributes,
+    approval on its own, and the acceptance and failure_cases of this requirement: AI
+    proposal"
   acceptance:
     - given: docs/design/architecture.yaml holding ARCH_A with a title, status
         proposed_by_ai, satisfies [REQ_A], where REQ_A is a requirement, one acceptance
@@ -78,11 +81,15 @@
     - given: an approved ARCH_A that satisfies REQ_A, and REQ_A with status proposed_by_ai
       when: origo validate runs
       then: it reports no finding for ARCH_A
+    - given: ARCH_A that satisfies REQ_A, with location [src/a] and uses [ARCH_B], where
+        ARCH_B is a component
+      when: the spec is loaded
+      then: ARCH_A parses as an arch with that location and uses, and origo validate
+        reports no finding for it
   failure_cases:
     - an arch without satisfies, or with an empty satisfies, gives a schema finding that
       names satisfies
-    - an arch with part_of, location or uses gives a schema finding that names the
-      attribute
+    - an arch with part_of gives a schema finding that names part_of
     - an arch with criticality or implemented_by gives a schema finding that names the
       attribute
 - id: REQ_DESIGN_OBJECTS
@@ -126,24 +133,29 @@
       names the attribute
 - id: REQ_DESIGN_LINKS
   type: req
-  title: satisfies links components to requirements, and part_of links design units to
-    components
+  title: satisfies links components to requirements, part_of links design units to
+    components, and uses links components to components
   description: |-
-    The link table of REQ_LINK_TYPES, defined once in the model, has two rows for the
+    The link table of REQ_LINK_TYPES, defined once in the model, has three rows for the
     design layer:
 
     | Field | Source types | Targets | Cardinality | Incoming title |
     |---|---|---|---|---|
     | satisfies | arch | req | 1..n | satisfied_by |
     | part_of | design | arch | exactly one ID, never a list | units |
+    | uses | arch | arch | 0..n | used_by_components |
 
     A component satisfies requirements, never a story directly, and a design unit reaches
     requirements only through its component. The name satisfies, removed together with
-    the feature type (OQ_GOAL_LAYER), is reused here for a new link. Authored test objects
+    the feature type (OQ_GOAL_LAYER), is reused here for a new link. A component uses the
+    components its code depends on, such as those whose interfaces it calls or whose types
+    it imports (OQ_SOURCE_STRUCTURE); the incoming title of uses is used_by_components,
+    because used_by is that of uses_screen. That a
+    component does not use itself is REQ_RULE_USES_SELF's rule. Authored test objects
     keep their targets, req and story; test code verifies components and design units, as
     it verifies stories and requirements, through markers (REQ_RULE_MARKER_TARGETS,
     OQ_TEST_LINKING). Everything REQ_LINK_TYPES says about the table holds for
-    both rows, and that each target exists and has an allowed type is checked by
+    all three rows, and that each target exists and has an allowed type is checked by
     REQ_RULE_LINK_TARGETS.
   parent: STORY_RECORD_DESIGN
   criticality: high
@@ -152,18 +164,28 @@
   source: "Marcin, 2026-12-11, M1 brainstorm, for components and design units linked to
     requirements and to each other, and for test code linked to them through markers
     (OQ_TEST_LINKING); Marcin, 2026-12-11, record-design review gate, for no satisfies on
-    design units (OQ_RECORD_DESIGN_EDGE_CASES); the field names, targets,
-    cardinalities, incoming titles, acceptance and failure_cases: AI proposal"
+    design units (OQ_RECORD_DESIGN_EDGE_CASES); Marcin, 2026-12-11, record-design plan
+    amendment (OQ_SOURCE_STRUCTURE), for uses, the components a component depends on;
+    uses as a row of the link table: AI call approved with the design, Marcin, 2026-12-17,
+    branch 3 brainstorm; the field names, targets, cardinalities, incoming titles, the
+    examples of what a component depends on, acceptance and failure_cases: AI proposal"
   acceptance:
     - given: the model's link table
-      when: its rows for satisfies and part_of are read
+      when: its rows for satisfies, part_of and uses are read
       then: satisfies has the source arch, the target req and the incoming title
-        satisfied_by, and part_of has the source design, the target arch, exactly one ID
-        and the incoming title units
+        satisfied_by; part_of has the source design, the target arch, exactly one ID and
+        the incoming title units; and uses has the source arch, the target arch, 0..n and
+        the incoming title used_by_components
     - given: ARCH_A with satisfies set to the one requirement ID REQ_A instead of a list
       when: the spec is loaded
       then: ARCH_A is accepted and its satisfies holds REQ_A
+    - given: ARCH_A with uses set to the one component ID ARCH_B instead of a list
+      when: the spec is loaded
+      then: ARCH_A is accepted and its uses holds ARCH_B
   failure_cases:
+    - an arch whose uses names a requirement or a missing ID gives a link-target error,
+      for a requirement saying uses must target arch
+    - a design with uses gives a schema finding that names uses
     - an arch whose satisfies names a story gives a link-target error saying satisfies
       must target req
     - a design whose part_of names a requirement gives a link-target error saying part_of
@@ -188,19 +210,21 @@
     components and no design units, and that gives no finding. When docs/design exists but
     is not a directory, a broken link included, the spec has none either, and it gives one
     unexpected-file warning that names docs/design. Every command that takes SPEC_DIR,
-    which is origo validate, show, tree, context, list and compile, reads the design
-    directory together with the spec: its objects are part of the spec for every rule,
-    query and export, and the paths in its findings are relative to the project root, such
-    as docs/design/architecture.yaml. When the design directory lies inside SPEC_DIR, as it
-    does for the SPEC_DIR docs, it is read once, as the design directory, and not as part
-    of the spec directory (REQ_SPEC_LAYOUT).
+    which is origo validate, show, tree, context, list, architecture and compile, reads the
+    design directory together with the spec: its objects are part of the spec for every
+    rule, query and export, and the paths in its findings are relative to the project root,
+    such as docs/design/architecture.yaml. When the design directory lies inside SPEC_DIR,
+    as it does for the SPEC_DIR docs, it is read once, as the design directory, and not as
+    part of the spec directory (REQ_SPEC_LAYOUT).
   parent: STORY_RECORD_DESIGN
   criticality: high
   status: approved
   implemented_by: [src/origo/store.py]
   source: "Marcin, 2026-12-11, record-design plan amendment, for docs/design/ under the
     project root, the fixed path without a project.yaml key, no directory meaning no
-    objects, and every command that takes SPEC_DIR reading it; the rest: AI proposal"
+    objects, and every command that takes SPEC_DIR reading it; the rest, origo
+    architecture in the list of those commands (STORY_SOURCE_STRUCTURE) included: AI
+    proposal"
   acceptance:
     - given: a project whose spec/stories/STORY_A.yaml holds REQ_A, whose
         docs/design/architecture.yaml holds ARCH_A, which satisfies REQ_A, and whose

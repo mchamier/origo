@@ -6,8 +6,8 @@ import pytest
 from support.browse import MINIMAL_ACTOR, write_browse
 from support.specs import marker, write_marked
 
-from origo.model import LINK_FIELDS, MARKER_FIELDS
-from origo.needs_export import dumps_needs_json, literal, to_needs_json
+from origo.model import LINK_FIELDS, MARKER_FIELDS, parse_object
+from origo.needs_export import dumps_needs_json, literal, need_of, to_needs_json
 from origo.sphinx_config import CORE_FIELDS, option_types
 from origo.store import load_spec
 
@@ -83,10 +83,11 @@ def test_need_keys_and_json_types(tmp_path):
     options = option_types()
     allowed = {*CORE_FIELDS, "content", *LINK_FIELDS, *options, *MARKER_FIELDS.values()}
     assert "description" not in allowed
+    arrays = {k for k, v in options.items() if v == "array"} | set(MARKER_FIELDS.values())
     for need in needs.values():
         assert set(need) <= allowed
         for key, value in need.items():
-            if key in LINK_FIELDS or key in ("implemented_by", *MARKER_FIELDS.values()):
+            if key in LINK_FIELDS or key in arrays:
                 assert isinstance(value, list)
                 assert all(isinstance(item, str) for item in value)
             else:
@@ -96,6 +97,22 @@ def test_need_keys_and_json_types(tmp_path):
         "src/calendar.py::book",
     ]
     assert {"arch", "design"} <= {need["type"] for need in needs.values()}
+    assert needs["ARCH_BOOKING"]["location"] == ["src"]
+    assert needs["ARCH_BOOKING"]["uses"] == ["ARCH_CALENDAR"]
+    assert "location" not in needs["ARCH_CALENDAR"] and "uses" not in needs["ARCH_CALENDAR"]
+    for need in needs.values():
+        if need["type"] == "design":
+            assert "location" not in need and "uses" not in need
+
+
+@pytest.mark.verifies("REQ_COMPILE_NEEDS_JSON")
+def test_single_location_is_an_array():
+    base = {"id": "ARCH_A", "type": "arch", "title": "T", "status": "approved"}
+    base |= {"satisfies": ["REQ_A"]}
+    one = need_of(parse_object(base | {"location": "src/a", "uses": "ARCH_B"}))
+    assert one["location"] == ["src/a"] and one["uses"] == ["ARCH_B"]
+    two = need_of(parse_object(base | {"location": ["src/a", "src/b.py"]}))
+    assert two["location"] == ["src/a", "src/b.py"]
 
 
 @pytest.mark.verifies("REQ_COMPILE_DESIGN_NEEDS", "REQ_COMPILE_NEEDS_JSON")

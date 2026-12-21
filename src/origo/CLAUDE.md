@@ -9,7 +9,7 @@ Python package. Read the root `CLAUDE.md` ground rules first.
 - **rules** check relations between objects; each rule names the requirement it enforces.
 - **code_markers** reads the markers of the files git lists under the project root. It depends on model and findings only, never raises, and returns a message instead of a finding when git fails; the store loads its markers into `Spec.markers`.
 - **validate** orchestrates store and rules.
-- **sphinx_config** derives the Sphinx-Needs configuration from the model and depends on it alone; **needs_export** turns a spec into needs.json, using model, store, sphinx_config and code_markers; **docs_project** writes the project from both.
+- **sphinx_config** derives the Sphinx-Needs configuration from the model and depends on it alone; **needs_export** turns a spec into needs.json, using model, store, sphinx_config and code_markers; **docs_project** writes the project from both, and takes the questions that bind components from query.
 - **cli** is a thin wrapper.
 
 The boundary: Pydantic checks one object; rules check relations between objects.

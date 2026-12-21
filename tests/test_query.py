@@ -1,6 +1,17 @@
 import pytest
 from ruamel.yaml import YAML
-from support.specs import ARCH_FILE, MINIMAL, section
+from support.specs import (
+    ARCH_FILE,
+    MINIMAL,
+    arch,
+    design,
+    git_init,
+    marker,
+    req,
+    section,
+    story,
+)
+from support.specs import DESIGNED as SPECS_DESIGNED
 
 from origo.cli import main
 from origo.findings import Severity
@@ -384,8 +395,9 @@ def test_list_by_design_types(make_spec, capsys):
     assert run_list("arch") == (0, "ARCH_A (arch, proposed_by_ai) Comp A\n", "")
 
 
-@pytest.mark.verifies("REQ_QUERY_CONTEXT", "STORY_RECORD_DESIGN")
-def test_context_adds_components_and_units(make_spec, capsys):
+def _slice_files(arch_text, extra_questions=""):
+    """STORY_A with REQ_A, REQ_B, two tests and OQ_A, OQ_C, OQ_D; STORY_B with REQ_X; the
+    components of `arch_text`, DESIGN_A of ARCH_A and DESIGN_B of ARCH_B."""
     extra = (
         _item("REQ_B", "req", "B", parent="REQ_A")
         + _item("TEST_A", "test", "A", verifies="REQ_A")
@@ -398,20 +410,55 @@ def test_context_adds_components_and_units(make_spec, capsys):
         _item("OQ_A", "open_question", "A", "open", affects="REQ_A")
         + _item("OQ_C", "open_question", "C", "resolved", affects="REQ_B", resolution="done")
         + _item("OQ_D", "open_question", "D", "open", affects="DESIGN_A")
+        + extra_questions
     )
-    files = add(MINIMAL, "stories/STORY_A.yaml", extra) | {
+    return add(MINIMAL, "stories/STORY_A.yaml", extra) | {
         "stories/STORY_B.yaml": story_b,
-        "../docs/design/architecture.yaml": _item("ARCH_A", "arch", "A", satisfies="[REQ_B]")
-        + _item("ARCH_B", "arch", "B", satisfies="[REQ_X]"),
+        ARCH_FILE: arch_text,
         "../docs/design/ARCH_A.yaml": _item("DESIGN_A", "design", "A", part_of="ARCH_A"),
         "../docs/design/ARCH_B.yaml": _item("DESIGN_B", "design", "B", part_of="ARCH_B"),
         "questions.yaml": questions,
     }
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT", "STORY_RECORD_DESIGN")
+def test_context_adds_components_and_units(make_spec, capsys):
+    comps = _item("ARCH_A", "arch", "A", satisfies="[REQ_B]") + _item(
+        "ARCH_B", "arch", "B", satisfies="[REQ_X]"
+    )
+    files = _slice_files(comps)
     status, out, err = run(make_spec, capsys, files, "context", "STORY_A")
     assert (status, err) == (0, "")
     assert not [f for f in run_validation(make_spec(files))[1] if f.severity is Severity.ERROR]
     expected = ["VISION_X", "STORY_A", "REQ_A", "REQ_B", "ARCH_A", "DESIGN_A"]
     assert _ids(out) == [*expected, "TEST_A", "TEST_S", "OQ_A", "OQ_C", "OQ_D"]
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT")
+def test_context_adds_used_components_one_level_deep(make_spec, capsys):
+    comps = (
+        _item("ARCH_A", "arch", "A", satisfies="[REQ_B]", uses="[ARCH_B]")
+        + _item("ARCH_B", "arch", "B", satisfies="[REQ_X]", uses="[ARCH_D]")
+        + _item("ARCH_C", "arch", "C", satisfies="[REQ_A]", uses="[ARCH_A, ARCH_B]")
+        + _item("ARCH_D", "arch", "D", satisfies="[REQ_X]")
+    )
+    questions = _item("OQ_E", "open_question", "E", "open", affects="ARCH_B")
+    files = _slice_files(comps, questions)
+    status, out, err = run(make_spec, capsys, files, "context", "STORY_A")
+    assert (status, err) == (0, "")
+    assert not [f for f in run_validation(make_spec(files))[1] if f.severity is Severity.ERROR]
+    first = ["VISION_X", "STORY_A", "REQ_A", "REQ_B", "ARCH_A", "ARCH_C", "ARCH_B", "DESIGN_A"]
+    assert _ids(out) == [*first, "TEST_A", "TEST_S", "OQ_A", "OQ_C", "OQ_D", "OQ_E"]
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT")
+def test_context_lists_a_used_component_once_in_a_cycle(make_spec, capsys):
+    comps = _item("ARCH_A", "arch", "A", satisfies="[REQ_A]", uses="[ARCH_B]") + _item(
+        "ARCH_B", "arch", "B", satisfies="[REQ_X]", uses="[ARCH_A]"
+    )
+    status, out, _ = run(make_spec, capsys, _slice_files(comps), "context", "STORY_A")
+    assert status == 0
+    assert [i for i in _ids(out) if i.startswith("ARCH")] == ["ARCH_A", "ARCH_B"]
 
 
 BROKEN = "- id: [unclosed\n"
@@ -601,3 +648,223 @@ def test_tree_of_a_role_ignores_a_broken_architecture(make_spec, capsys):
     files = {**QUERY, ARCH_FILE: BROKEN, "roles.yaml": role}
     status, out, _ = run(make_spec, capsys, files, "tree", "ROLE_USER")
     assert status == 0 and out.startswith("ROLE_USER")
+
+
+@pytest.mark.verifies("REQ_ARCH_LOCATION")
+def test_location_as_written(make_spec, capsys, tmp_path):
+    def files(**changes):
+        return {**DESIGNED, ARCH_FILE: arch("ARCH_A", "[REQ_A]", **changes)}
+
+    spec_dir = make_spec(files(location="[src/a, src/b.py]"))
+    (spec_dir.parent / "src/a").mkdir(parents=True)
+    assert run_validation(spec_dir)[1] == []
+    shown = _load(run(make_spec, capsys, files(location="[src/a, src/b.py]"), "show", "ARCH_A")[1])
+    assert shown["location"] == ["src/a", "src/b.py"]
+    shown = _load(run(make_spec, capsys, files(location="src/a"), "show", "ARCH_A")[1])
+    assert shown["location"] == ["src/a"]
+    shown = _load(run(make_spec, capsys, files(location="[./src/]"), "show", "ARCH_A")[1])
+    assert shown["location"] == ["./src/"]
+    shown = _load(run(make_spec, capsys, files(), "show", "ARCH_A")[1])
+    assert "location" not in shown
+
+
+_ARCH_B = "../docs/design/ARCH_B.yaml"
+_ELSEWHERE = "1 error(s) elsewhere; run origo validate\n"
+
+
+def _components(**changes):
+    """ARCH_A uses ARCH_B; ARCH_C uses ARCH_B; ARCH_B and ARCH_C satisfy REQ_B."""
+    base = {
+        "a": {"satisfies": "[REQ_A]", "uses": "[ARCH_B]", "location": "[src/a]"},
+        "b": {"satisfies": "[REQ_B]"},
+        "c": {"satisfies": "[REQ_B]", "uses": "[ARCH_B]"},
+    }
+    kinds = {k: base[k] | changes.get(k, {}) for k in base}
+    return "".join(arch(f"ARCH_{k.upper()}", **fields) for k, fields in kinds.items())
+
+
+def _questions():
+    return (
+        _item("OQ_A", "open_question", "A", "open", affects="ARCH_B")
+        + _item("OQ_B", "open_question", "B", "resolved", affects="[REQ_A, ARCH_C]", resolution="r")
+        + _item("OQ_C", "open_question", "C", "open", affects="REQ_B")
+    )
+
+
+def _architecture(make_spec, files=None, arch_file=None, design_b=None, **changes):
+    """SPECS_DESIGNED plus STORY_B, three components (a, b, c: fields changed as named), a unit of
+    ARCH_B and three questions; `files` adds or replaces files, `arch_file` and `design_b` the
+    text of architecture.yaml and ARCH_B.yaml."""
+    return make_spec(
+        {
+            **SPECS_DESIGNED,
+            "stories/STORY_B.yaml": story("STORY_B") + req("REQ_B", "STORY_B"),
+            ARCH_FILE: arch_file or _components(**changes),
+            _ARCH_B: design_b or design("DESIGN_B", "ARCH_B"),
+            "questions.yaml": _questions(),
+            **(files or {}),
+        }
+    )
+
+
+def _run_in(capsys, spec_dir, *argv):
+    status = main([*argv, str(spec_dir)])
+    out, err = capsys.readouterr()
+    return status, out, err
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE", "REQ_DESIGN_DIRECTORY")
+def test_architecture_lists_components_and_their_decisions(make_spec, capsys):
+    spec_dir = _architecture(make_spec)
+    status, out, err = _run_in(capsys, spec_dir, "architecture")
+    assert (status, err) == (0, "")
+    items = _load(out)
+    assert _ids(out) == ["ARCH_A", "ARCH_B", "ARCH_C", "OQ_A", "OQ_B"]
+    by_id = {item["id"]: item for item in items}
+    assert list(by_id["ARCH_B"])[-1] == "used_by_components"
+    assert by_id["ARCH_B"]["used_by_components"] == ["ARCH_A", "ARCH_C"]
+    assert by_id["ARCH_A"]["location"] == ["src/a"] and by_id["ARCH_A"]["uses"] == ["ARCH_B"]
+    assert "used_by_components" not in by_id["ARCH_A"] | by_id["ARCH_C"]
+    for oid in ("ARCH_A", "ARCH_B", "ARCH_C"):
+        shown = _load(_run_in(capsys, spec_dir, "show", oid)[1])
+        extra = {"used_by_components": by_id[oid]["used_by_components"]} if oid == "ARCH_B" else {}
+        assert by_id[oid] == shown | extra
+    assert _run_in(capsys, spec_dir, "architecture")[1] == out
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE")
+def test_architecture_of_a_spec_without_components(make_spec, capsys):
+    assert _run_in(capsys, make_spec(MINIMAL), "architecture") == (0, "[]\n", "")
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE", "REQ_MARKER_SCAN_SCOPE")
+def test_architecture_with_markers(make_spec, capsys):
+    spec_dir = _architecture(make_spec)
+    git_init(spec_dir.parent)
+    (spec_dir.parent / "tests").mkdir()
+    (spec_dir.parent / "tests" / "test_b.py").write_text(
+        "# " + marker("verifies", "ARCH_B") + "\n", encoding="utf-8"
+    )
+    status, out, _ = _run_in(capsys, spec_dir, "architecture")
+    comp_b = next(item for item in _load(out) if item["id"] == "ARCH_B")
+    assert status == 0 and list(comp_b)[-2:] == ["verified_in", "used_by_components"]
+    assert comp_b["verified_in"] == ["tests/test_b.py:1"]
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE")
+def test_architecture_with_a_uses_cycle(make_spec, capsys):
+    spec_dir = _architecture(
+        make_spec, a={"uses": "[ARCH_B]"}, b={"uses": "[ARCH_A]"}, c={"uses": None}
+    )
+    status, out, _ = _run_in(capsys, spec_dir, "architecture")
+    by_id = {item["id"]: item for item in _load(out)}
+    assert status == 0 and _ids(out) == ["ARCH_A", "ARCH_B", "ARCH_C", "OQ_A", "OQ_B"]
+    assert by_id["ARCH_A"]["used_by_components"] == ["ARCH_B"]
+    assert by_id["ARCH_B"]["used_by_components"] == ["ARCH_A"]
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE")
+def test_architecture_usage_error(make_spec, capsys):
+    with pytest.raises(SystemExit) as raised:
+        main(["architecture", "--nope"])
+    assert raised.value.code == 2
+    assert "usage:" in capsys.readouterr().err
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE", "REQ_QUERY_ERRORS")
+@pytest.mark.parametrize(
+    ("case", "rule"), [("syntax", "yaml-syntax"), ("bytes", "encoding"), ("schema", "schema")]
+)
+def test_architecture_blocked(make_spec, capsys, case, rule):
+    broken = {
+        "syntax": "- id: [\n",
+        "schema": _components() + arch("ARCH_Z", "[REQ_B]", location=3),
+    }
+    spec_dir = _architecture(make_spec, arch_file=broken.get(case))
+    if case == "bytes":
+        (spec_dir.parent / "docs/design/architecture.yaml").write_bytes(b"\xff")
+    status, out, err = _run_in(capsys, spec_dir, "architecture")
+    assert (status, out) == (1, "") and rule in err
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE", "REQ_QUERY_ERRORS")
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"design_b": design("DESIGN_B", "ARCH_B", colour="red")},
+        {"design_b": "- id: [\n"},
+        {"files": {"stories/STORY_Z.yaml": "- id: [\n"}},
+    ],
+)
+def test_architecture_not_blocked(make_spec, capsys, kwargs):
+    spec_dir = _architecture(make_spec, **kwargs)
+    status, out, err = _run_in(capsys, spec_dir, "architecture")
+    assert (status, err) == (0, _ELSEWHERE)
+    assert _ids(out) == ["ARCH_A", "ARCH_B", "ARCH_C", "OQ_A", "OQ_B"]
+
+
+@pytest.mark.verifies("REQ_QUERY_ARCHITECTURE", "REQ_QUERY_ERRORS")
+def test_architecture_of_a_missing_spec_directory(make_spec, capsys):
+    root = make_spec(MINIMAL).parent
+    assert _run_in(capsys, root / "spce", "architecture") == (0, "[]\n", _ELSEWHERE)
+
+
+def _context_ids(make_spec, capsys, story_id, **changes):
+    return _ids(_run_in(capsys, _architecture(make_spec, **changes), "context", story_id)[1])
+
+
+@pytest.mark.verifies("REQ_QUERY_CONTEXT")
+def test_context_lists_used_components(make_spec, capsys):
+    def listed(story_id, **changes):
+        return _context_ids(make_spec, capsys, story_id, **changes)
+
+    story_a = ["VISION_X", "STORY_A", "REQ_A", "ARCH_A", "ARCH_B", "DESIGN_A", "OQ_A", "OQ_B"]
+    story_b = ["VISION_X", "STORY_B", "REQ_B", "ARCH_B", "ARCH_C", "DESIGN_B", "OQ_A", "OQ_B"]
+    assert listed("STORY_A") == story_a
+    assert listed("STORY_B") == [*story_b, "OQ_C"]
+    assert listed("STORY_A", b={"uses": "[ARCH_A]"}) == story_a
+    assert listed("STORY_A", b={"uses": "[ARCH_C]"}) == story_a
+
+
+def _context_status(make_spec, capsys, argv, **changes):
+    status, out, err = _run_in(capsys, _architecture(make_spec, **changes), *argv)
+    return status, err
+
+
+_BAD = design("DESIGN_B", "ARCH_B", colour="red")
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+@pytest.mark.parametrize(
+    ("changes", "status", "wanted"),
+    [
+        ({"a": {"uses": "[ARCH_B, ARCH_NOPE]"}}, 1, "link-target"),
+        ({"b": {"colour": "red"}}, 1, "schema"),
+        ({"design_b": "- id: [\n"}, 0, _ELSEWHERE),
+        ({"files": {"../docs/design/ARCH_A.yaml": "- id: [\n"}}, 1, "yaml-syntax"),
+        ({"design_b": _BAD}, 0, _ELSEWHERE),
+    ],
+    ids=["unknown-use", "left-out-used", "used-design-file", "own-design-file", "used-unit"],
+)
+def test_context_blocking_with_used_components(make_spec, capsys, changes, status, wanted):
+    got, err = _context_status(make_spec, capsys, ["context", "STORY_A"], **changes)
+    assert got == status and wanted in err
+    assert (err == wanted) if status == 0 else ("ARCH_" in err or "docs/design" in err)
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_context_with_a_left_out_component_reached_through_a_used_one(make_spec, capsys):
+    zed = arch("ARCH_Z", "[REQ_B]", location=3)
+    only_b = _components(b={"uses": "[ARCH_Z]"}) + zed
+    got = _context_status(make_spec, capsys, ["context", "STORY_A"], arch_file=only_b)
+    assert got == (0, _ELSEWHERE)
+    used_by_a = _components(a={"uses": "[ARCH_B, ARCH_Z]"}) + zed
+    got = _context_status(make_spec, capsys, ["context", "STORY_A"], arch_file=used_by_a)
+    assert got[0] == 1 and "ARCH_Z" in got[1]
+
+
+@pytest.mark.verifies("REQ_QUERY_ERRORS")
+def test_tree_does_not_follow_uses_to_a_left_out_component(make_spec, capsys):
+    text = _components(a={"uses": "[ARCH_Z]"}) + arch("ARCH_Z", "[REQ_B]", location=3)
+    got = _context_status(make_spec, capsys, ["tree", "REQ_A"], arch_file=text)
+    assert got == (0, _ELSEWHERE)

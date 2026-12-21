@@ -130,9 +130,10 @@
   description: >-
     Each finding has a rule, a severity (error or warning) and a message. The rules are
     missing-spec-dir, missing-project, encoding, yaml-syntax, file-shape, schema,
-    vision-block, file-placement, duplicate-id, link-target, parent-cycle, implemented-by
-    and marker-target, all errors, and unexpected-file, code-ahead-of-design and
-    marker-scan, warnings.
+    vision-block, file-placement, duplicate-id, link-target, parent-cycle, implemented-by,
+    marker-target, location-path, location-overlap and uses-self, all errors, and
+    unexpected-file, code-ahead-of-design, marker-scan and code-outside-component,
+    warnings.
 
     When a finding concerns an object, it also has the object ID and the 1-based line on
     which its item starts, which for an item written as "- id: X" is that line. An item
@@ -141,8 +142,9 @@
     finding concerns a section of vision.md, the object is the section ID. Every path is
     relative to the project root (REQ_VALIDATE_CLI); with the default spec directory,
     vision.md is spec/vision.md. A marker finding (REQ_RULE_MARKER_TARGETS,
-    REQ_RULE_CODE_AHEAD_OF_DESIGN) concerns a line of a file outside the spec, not an
-    object: it has that file's path and the marker's line, and no object ID. A
+    REQ_RULE_CODE_AHEAD_OF_DESIGN, REQ_RULE_CODE_OUTSIDE_COMPONENT) concerns a line of a
+    file outside the spec, not an object: it has that file's path and the marker's line,
+    and no object ID. A
     marker-scan warning (REQ_MARKER_SCAN_SCOPE) concerns the project root: its path is .,
     and it has no line and no object ID.
 
@@ -202,7 +204,11 @@
     - 'a marker-target finding at line 4 of src/a.py gives a text line that starts with
       "src/a.py:4: error [marker-target] " and holds no object'
     - 'a marker-scan warning gives a text line that starts with ".: warning [marker-scan] "'
-  implemented_by: [src/origo/findings.py, src/origo/store.py, src/origo/rules/links.py, src/origo/rules/markers.py]
+    - 'a code-outside-component warning at line 2 of src/b.py gives a text line that starts
+      with "src/b.py:2: warning [code-outside-component] " and holds no object'
+    - 'a location-path error on ARCH_A gives a text line that names ARCH_A and the line of
+      its item in docs/design/architecture.yaml'
+  implemented_by: [src/origo/findings.py, src/origo/store.py, src/origo/rules/links.py, src/origo/rules/markers.py, src/origo/rules/source.py]
 - id: REQ_LOAD_ERRORS_AS_FINDINGS
   type: req
   title: Load errors become findings and checking continues

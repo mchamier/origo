@@ -121,8 +121,9 @@
     whose status is open or resolved, and a resolved one requires resolution
     (REQ_QUESTION_LIFECYCLE). Criticality is low, medium or high, and significance is must,
     should or could. An acceptance item has exactly the keys given, when and then, all
-    three required and holding text. failure_cases and alternatives are lists of texts, the
-    link fields hold what REQ_LINK_TYPES says, and every other attribute holds one text.
+    three required and holding text. failure_cases and alternatives are lists of texts, a
+    component's location is a list of paths (REQ_ARCH_LOCATION), the link fields hold what
+    REQ_LINK_TYPES says, and every other attribute holds one text.
     A null, empty or whitespace-only value counts as missing: that is allowed where the
     attribute is optional and a schema error where it is required, so a bare actor: or
     failure_cases: parses like the attribute left out. A missing want, so_that, actor or
@@ -133,7 +134,8 @@
   source: "origo_goal.md §7; Marcin, 2026-11-02 planning session; Marcin, 2026-11-09,
     goals-layer brainstorm; Marcin, 2026-11-10, vision-document brainstorm; Marcin,
     2026-11-13, persona review gate; value types, the empty-value rule and failure_cases:
-    AI proposal; arch and design: Marcin, 2026-12-11, M1 brainstorm"
+    AI proposal; arch and design: Marcin, 2026-12-11, M1 brainstorm; location as a list of
+    paths: Marcin, 2026-12-11, record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES)"
   acceptance:
     - given: one valid object of each of the nine types, the vision as a section of
         vision.md and the arch and design objects in docs/design/
@@ -199,8 +201,8 @@
     | affects | open_question | any type, vision included | 0..n | affected_by |
     | implemented_by | story, req, test | code references, not IDs | 0..n | none |
 
-    REQ_DESIGN_LINKS adds the rows satisfies and part_of for the design layer, and the link
-    table is these rows and those together.
+    REQ_DESIGN_LINKS adds the rows satisfies, part_of and uses for the design layer, and
+    the link table is these rows and those together.
     implemented_by holds code references, which are not ID links: a code reference is a
     path, optionally followed by a double colon and a symbol, path[::symbol]; a commit is
     not a code reference. Where a path may point is owned by

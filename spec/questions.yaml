@@ -297,8 +297,10 @@
   description: Marcin said on 2026-11-09 that features form a dependency graph, and the
     question was then called OQ_FEATURE_DEPENDENCIES. Since 2026-11-10 there are no
     features, so it is open which unit forms the graph, and the model has no link for it
-    yet. Recommendation is to decide when the first story, outcome section or requirement
-    needs to name another.
+    yet. The uses link of STORY_SOURCE_STRUCTURE names the components a component uses,
+    which is a graph of components only, and this question stays open for stories, outcome
+    sections and requirements. Recommendation is to decide when the first story, outcome
+    section or requirement needs to name another.
   status: open
   affects: [VISION_GENERAL_TO_DETAILED, STORY_STORE_TYPED_SPEC]
 - id: OQ_DESIGN_LAYER
@@ -938,11 +940,13 @@
     on a refused one, whether origo wrote them or not, so -o docs over a hand-made Sphinx
     project destroys its files; an OUT_DIR that names an existing file gives a traceback.
     The default build/docs is generated, so only an explicit -o is exposed. Marcin moved
-    the fix to M1 on 2026-12-10. Recommendation is that origo marks the files it writes,
-    overwrites or removes only marked files, and refuses with exit status 1 when an
-    unmarked file is in the way or OUT_DIR is not a directory.
+    the fix to M1 on 2026-12-10. Since STORY_SOURCE_STRUCTURE, compile also writes
+    architecture.rst when the spec has a component and removes it otherwise, so a page of
+    that name in a hand-made project is at risk too. Recommendation is that origo marks
+    the files it writes, overwrites or removes only marked files, and refuses with exit
+    status 1 when an unmarked file is in the way or OUT_DIR is not a directory.
   status: open
-  affects: [REQ_COMPILE_PROJECT, REQ_COMPILE_OUTPUT_IGNORED]
+  affects: [REQ_COMPILE_PROJECT, REQ_COMPILE_OUTPUT_IGNORED, REQ_COMPILE_ARCHITECTURE_PAGE]
 - id: OQ_QUERY_ERRORS_GAPS
   type: open_question
   title: Should a query on a broken spec say more than unknown ID?
@@ -955,9 +959,11 @@
     it. An agent that trusts origo show may conclude that the object is gone and write it
     again. Recommendation is that missing-spec-dir blocks every query, that unknown ID is
     followed by the elsewhere line when the spec has errors, and that a left-out question
-    keeps its affects.
+    keeps its affects. origo architecture (REQ_QUERY_ARCHITECTURE) takes no ID, so a
+    mistyped SPEC_DIR makes it print [] and the elsewhere line and exit with status 0,
+    the line and the status that origo list gives.
   status: open
-  affects: [REQ_QUERY_ERRORS]
+  affects: [REQ_QUERY_ERRORS, REQ_QUERY_ARCHITECTURE]
 - id: OQ_LOADER_EDGE_GAPS
   type: open_question
   title: How should the loader and the rules report the cases the M0 final review found
@@ -1010,14 +1016,18 @@
     as the stack, the layers and the error policy.
   status: resolved
   source: "Marcin, 2026-12-11, record-design plan amendment; location as paths: Marcin,
-    2026-12-11, record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); the rationale and
-    the reasons of the alternatives: AI proposal"
+    2026-12-11, record-design review gate (OQ_RECORD_DESIGN_EDGE_CASES); Marcin,
+    2026-12-17, branch 3 brainstorm (overview, branch 3a); the names origo architecture
+    and Architecture page, that page as the site's second, the rationale and the reasons
+    of the alternatives: AI proposal"
   resolution: In arch objects. A component gets an optional location, one or more paths
     under the project root, each a file or a directory, and an optional uses, the ARCH IDs
     it depends on. Cross-cutting
     decisions are open_question objects whose affects names the components, and origo
-    computes the overview from both. This is built in M1 branch 3; branch 1 keeps flat
-    components without the two attributes.
+    computes the overview from both. The overview is the command origo architecture and
+    the Architecture page of the site, a table; that page is the site's second, beside the
+    one page of OQ_BROWSE_SPEC_EDGE_CASES (1). This is built in M1 branch 3a
+    (STORY_SOURCE_STRUCTURE); branch 1 keeps flat components without the two attributes.
   alternatives:
     - A hand-written docs/design/architecture.md (rejected 2026-12-11; reason, an AI
       proposal - prose that no check ties to the components drifts away from them)
@@ -1030,10 +1040,16 @@
       2026-12-11, record-design plan amendment; superseded 2026-12-11 at the record-design
       review gate, because seven of origo's eight product units are single files in
       src/origo/, which one directory cannot tell apart)
+    - A diagram of the components and their uses (rejected 2026-12-17, Marcin - later, when
+      needed; reason, an AI proposal - it needs Graphviz, a new system dependency)
+    - The overview as the command alone, or as the site table alone (rejected 2026-12-17,
+      Marcin; reason, an AI proposal - Marcin reads the site and the coding agent the
+      command)
   rationale: One typed source holds the structure. location and uses are validated and
     linked like every other attribute, the decisions stay in the existing question records,
     and the computed overview cannot drift from the components.
-  affects: [STORY_RECORD_DESIGN, OQ_DESIGN_LAYER]
+  affects: [STORY_RECORD_DESIGN, OQ_DESIGN_LAYER, STORY_SOURCE_STRUCTURE,
+    OQ_BROWSE_SPEC_EDGE_CASES]
 - id: OQ_RECORD_DESIGN_EDGE_CASES
   type: open_question
   title: How do components and design units behave at the points that the 2026-12-11
@@ -1211,3 +1227,76 @@
   affects: [STORY_MARK_CODE, REQ_RULE_MARKER_TARGETS, REQ_LOAD_ERRORS_AS_FINDINGS,
     REQ_MARKER_SCAN_SCOPE, REQ_FINDING_FORMAT, REQ_MARKER_PYTEST, REQ_COMPILE_OUTPUT_IGNORED,
     OQ_COMPILE_FOREIGN_FILES, REQ_MARKER_SYNTAX, OQ_GAP_REPORT]
+- id: OQ_SOURCE_STRUCTURE_EDGE_CASES
+  type: open_question
+  title: How do the Architecture page and a symbolic link loop in location behave at the
+    points that the 2026-12-18 persona review of STORY_SOURCE_STRUCTURE found open?
+  description: On 2026-12-18 three personas, a requirements analyst, a skeptic and an
+    expert in software architecture with bidirectional traceability (ASPICE SWE.2) and
+    Sphinx-Needs, reviewed STORY_SOURCE_STRUCTURE, its seven requirements and the approved
+    texts it changes before Marcin's approval. Two findings needed his decision. The
+    Architecture page left out which requirements a component satisfies, which origo
+    architecture prints, its questions' table did not say which component a question
+    binds, and its two tables had no caption, so an empty questions' table could not be
+    told from the components' one. A location value inside a loop of symbolic links gave a
+    location-path error by pointing to REQ_RULE_IMPLEMENTED_BY_EXISTS, whose text says
+    nothing about loops, and from Python 3.13 on pathlib's non-strict resolve no longer
+    reports a loop, so the rule held on Python 3.12 only; the reviewers disagreed on the
+    behaviour to write instead.
+  status: resolved
+  source: "Marcin, 2026-12-18, source-structure review gate dialog; wording: AI proposal"
+  resolution: "(1) The Architecture page's components' table has the columns id, title,
+    status, satisfies, location, uses and used_by_components, under the caption
+    Components, and its questions' table the columns id, title, status and affects, under
+    the caption Questions that bind the components (REQ_COMPILE_ARCHITECTURE_PAGE). (2) A
+    location value whose symbolic links form a loop gives a location-path error on every
+    supported Python version, stated by REQ_RULE_LOCATION_PATHS itself rather than by a
+    reference to REQ_RULE_IMPLEMENTED_BY_EXISTS."
+  alternatives:
+    - Only the two captions, with the columns as first written (rejected 2026-12-18)
+    - The page as first written, without satisfies, affects or captions (rejected
+      2026-12-18)
+    - A loop of symbolic links counted as a path that does not exist, with no finding, as
+      the skeptic proposed (rejected 2026-12-18)
+  rationale: Marcin chose the recommended option for both points in the gate dialog and
+    stated no further reason. The reviewers found that an SWE.2 overview shows which
+    requirements each component is allocated, so the site and the command should show the
+    same links, and that the questions' table is on the page to say which components a
+    decision binds. A loop is a broken tree rather than code not yet written, so an error
+    tells the author what to fix, and two of the three reviewers kept the error.
+  affects: [REQ_COMPILE_ARCHITECTURE_PAGE, REQ_RULE_LOCATION_PATHS, STORY_SOURCE_STRUCTURE]
+- id: OQ_ARCHITECTURE_PAGE_EMPTY
+  type: open_question
+  title: What does the Architecture page show when no open question binds a component?
+  description: REQ_COMPILE_ARCHITECTURE_PAGE, approved on 2026-12-21, said that a spec
+    whose components no open question affects shows the caption Questions that bind the
+    components over an empty table. When the source-structure plan was amended on
+    2026-12-21, a build with Sphinx-Needs 9.2.0 showed that a needtable with no row renders neither its
+    table nor its caption but one sentence in their place, `No needs passed the filters`
+    unless its filter_warning option gives another, and sphinx-build -W passes. A table
+    with a header row and no body row is a docutils error, so neither a needtable nor a
+    plain table can show a caption over an empty table.
+  status: resolved
+  source: "Marcin, 2026-12-21, source-structure plan amendment dialog; the sentence,
+    the wording and the reasons in rationale: AI proposal"
+  resolution: When no open question affects a component, the needtable of the questions
+    shows, through its filter_warning option, the sentence `No open question binds a
+    component.` in place of its table and caption; with at least one such question it
+    keeps the caption Questions that bind the components (REQ_COMPILE_ARCHITECTURE_PAGE).
+  alternatives:
+    - The caption over an empty table, as REQ_COMPILE_ARCHITECTURE_PAGE stated (AI
+      proposal, approved by Marcin 2026-12-21 after the 2026-12-18 source-structure
+      review; superseded 2026-12-21, because Sphinx-Needs 9.2 renders no caption for a
+      needtable with no row)
+    - Section headings Components and Questions that bind the components above the two
+      tables instead of captions, with the sentence under the second heading when no
+      question binds a component (rejected 2026-12-21)
+    - No questions' table, caption or sentence when no question binds a component
+      (rejected 2026-12-21)
+  rationale: Marcin chose the recommended option in the dialog and stated no further
+    reason. The reasons, an AI proposal - the sentence names the questions, so an empty
+    questions' table can still be told from the components' table, which is what the
+    captions of OQ_SOURCE_STRUCTURE_EDGE_CASES were for; only one failure case of an
+    approved text changes, while headings would also have reworded that question's
+    resolution.
+  affects: [REQ_COMPILE_ARCHITECTURE_PAGE, OQ_SOURCE_STRUCTURE_EDGE_CASES]

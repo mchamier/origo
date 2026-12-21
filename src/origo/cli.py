@@ -12,6 +12,7 @@ from origo.findings import Severity, format_json, format_text, has_errors
 from origo.model import ObjectType, QuestionStatus, Status
 from origo.query import (
     QueryError,
+    architecture_items,
     blocking_findings,
     context_items,
     dump_context,
@@ -55,14 +56,22 @@ def _first_words(lines: list[str]) -> set[str]:
     return {line.split()[0] for line in lines}
 
 
-def _query(spec_dir: Path, requested: str | None, render: Render, with_design: bool = False) -> int:
+def _query(
+    spec_dir: Path,
+    requested: str | None,
+    render: Render,
+    with_design: bool = False,
+    whole_architecture: bool = False,
+) -> int:
     spec, findings = run_validation(spec_dir)
     problem = ""
     try:
         text, printed = render(spec)
     except QueryError as exc:
         text, printed, problem = "", {requested} if requested else set(), str(exc)
-    blocking = blocking_findings(spec, findings, printed, requested, with_design and not problem)
+    blocking = blocking_findings(
+        spec, findings, printed, requested, with_design and not problem, whole_architecture
+    )
     if blocking:
         print(format_text(blocking, spec.root), file=sys.stderr)
         return 1
@@ -92,9 +101,19 @@ def _render_tree(oid: str) -> Render:
 def _render_context(oid: str) -> Render:
     def render(spec: Spec) -> tuple[str, set[str]]:
         items = context_items(spec, oid)
-        return dump_context(items), expand_printed(spec, {item["id"] for item in items})
+        ids = {item["id"] for item in items}
+        arch = [item for item in items if item["type"] == ObjectType.ARCH]
+        own = {item["id"] for item in arch if ids & {*item["satisfies"]}}
+        used = {item["id"] for item in arch} - own
+        return dump_context(items), expand_printed(spec, ids - used, uses_of=own) | used
 
     return render
+
+
+def _render_architecture(spec: Spec) -> tuple[str, set[str]]:
+    items = architecture_items(spec)
+    left_out = {lo.id for lo in spec.left_out if lo.type is ObjectType.ARCH}
+    return dump_context(items), {item["id"] for item in items} | left_out
 
 
 def _render_list(args: argparse.Namespace) -> Render:
@@ -110,6 +129,8 @@ def _add_query_commands(commands: Any) -> None:
         sub = commands.add_parser(name, help=f"{name} by {what}")
         sub.add_argument("oid", metavar=what)
         sub.add_argument("spec_dir", nargs="?", default="spec", type=Path, metavar="SPEC_DIR")
+    whole = commands.add_parser("architecture", help="print the components and their questions")
+    whole.add_argument("spec_dir", nargs="?", default="spec", type=Path, metavar="SPEC_DIR")
     found = commands.add_parser("list", help="list objects by type, status and affects")
     found.add_argument("--type", choices=[t.value for t in ObjectType])
     statuses = dict.fromkeys([*(s.value for s in Status), *(s.value for s in QuestionStatus)])
@@ -132,6 +153,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _compile(args.spec_dir, args.out_dir)
     if args.command == "list":
         return _query(args.spec_dir, args.affects, _render_list(args))
+    if args.command == "architecture":
+        return _query(args.spec_dir, None, _render_architecture, whole_architecture=True)
     renders = {"show": _render_show, "tree": _render_tree, "context": _render_context}
     if args.command in renders:
         return _query(args.spec_dir, args.oid, renders[args.command](args.oid), _with_design(args))

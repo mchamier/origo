@@ -131,7 +131,10 @@ def test_model_follows_the_attribute_table():
             common | {"resolution", "alternatives", "rationale", "affects"},
             4,
         ),
-        ObjectType.ARCH: (common | {"acceptance", "failure_cases", "satisfies"}, 5),
+        ObjectType.ARCH: (
+            common | {"acceptance", "failure_cases", "satisfies", "uses", "location"},
+            5,
+        ),
         ObjectType.DESIGN: (common | {"acceptance", "failure_cases", "part_of"}, 5),
     }
     for object_type, (fields, required_count) in expected.items():
@@ -434,9 +437,11 @@ def test_link_table_incoming_titles():
         "vision": "realized_by",
         "satisfies": "satisfied_by",
         "part_of": "units",
+        "uses": "used_by_components",
     }
     assert tuple(INCOMING_TITLES) == LINK_FIELDS
-    assert LINK_FIELDS[-2:] == ("satisfies", "part_of")
+    assert LINK_FIELDS[-3:] == ("satisfies", "part_of", "uses")
+    assert LINK_TARGETS[("uses", ObjectType.ARCH)] == frozenset({ObjectType.ARCH})
     assert LINK_TARGETS[("satisfies", ObjectType.ARCH)] == frozenset({ObjectType.REQ})
     assert LINK_TARGETS[("part_of", ObjectType.DESIGN)] == frozenset({ObjectType.ARCH})
     assert LINK_TARGETS[("verifies", ObjectType.TEST)] == {ObjectType.STORY, ObjectType.REQ}
@@ -478,7 +483,7 @@ def test_arch_and_design_parse():
     assert design.acceptance[0].when == "w" and design.failure_cases == ["f"]
 
 
-@pytest.mark.verifies("REQ_ARCH_OBJECTS")
+@pytest.mark.verifies("REQ_ARCH_OBJECTS", "REQ_ARCH_LOCATION", "REQ_OBJECT_TYPES")
 @pytest.mark.parametrize(
     "change, key",
     [
@@ -486,8 +491,9 @@ def test_arch_and_design_parse():
         ({"satisfies": []}, "satisfies"),
         ({"__drop": "satisfies"}, "satisfies"),
         ({"part_of": "ARCH_B"}, "part_of"),
-        ({"location": "src"}, "location"),
-        ({"uses": ["ARCH_B"]}, "uses"),
+        ({"location": 3}, "location"),
+        ({"location": ["src/a", 42]}, "location"),
+        ({"uses": "arch_b"}, "uses"),
         ({"criticality": "high"}, "criticality"),
         ({"implemented_by": ["src/x.py"]}, "implemented_by"),
     ],
@@ -501,7 +507,7 @@ def test_arch_rejects(change, key):
         parse_object(data)
 
 
-@pytest.mark.verifies("REQ_DESIGN_OBJECTS", "REQ_DESIGN_LINKS")
+@pytest.mark.verifies("REQ_DESIGN_OBJECTS", "REQ_DESIGN_LINKS", "REQ_ARCH_LOCATION")
 @pytest.mark.parametrize(
     "change, key",
     [
@@ -510,6 +516,8 @@ def test_arch_rejects(change, key):
         ({"part_of": "ARCH_A, ARCH_B"}, "part_of"),
         ({"__drop": "part_of"}, "part_of"),
         ({"satisfies": ["REQ_A"]}, "satisfies"),
+        ({"uses": ["ARCH_B"]}, "uses"),
+        ({"location": "src"}, "location"),
         ({"implemented_by": ["src/x.py"]}, "implemented_by"),
         ({"criticality": "high"}, "criticality"),
     ],
@@ -526,3 +534,28 @@ def test_design_rejects(change, key):
 @pytest.mark.verifies("REQ_DESIGN_LINKS")
 def test_scalar_satisfies_becomes_list():
     assert parse_object({**ARCH, "satisfies": "REQ_A"}).satisfies == ["REQ_A"]
+
+
+@pytest.mark.verifies("REQ_ARCH_LOCATION")
+def test_only_components_have_location():
+    for data in (BOOKING_REQ, BOOKING_STORY):
+        with pytest.raises(ValidationError, match="location"):
+            parse_object({**data, "location": "src"})
+
+
+@pytest.mark.verifies(
+    "REQ_ARCH_LOCATION", "REQ_ARCH_OBJECTS", "REQ_DESIGN_LINKS", "REQ_OBJECT_TYPES"
+)
+def test_arch_location_and_uses():
+    arch = parse_object(ARCH | {"location": "src/a", "uses": "ARCH_B"})
+    assert arch.location == ["src/a"] and arch.uses == ["ARCH_B"]
+    two = parse_object(ARCH | {"location": ["src/a", "src/b.py"]})
+    assert two.location == ["src/a", "src/b.py"]
+    assert parse_object(ARCH | {"location": "./src/"}).location == ["./src/"]
+    blank = parse_object(ARCH | {"location": [], "uses": None})
+    assert blank.location == [] and blank.uses == []
+    assert parse_object(ARCH | {"location": None}).location == []
+    assert parse_object(ARCH | {"location": "  "}).location == []
+    assert parse_object(ARCH | {"location": [" "]}).location == [" "]
+    assert parse_object(ARCH).location == []
+    assert list(Arch.model_fields)[-3:] == ["satisfies", "uses", "location"]

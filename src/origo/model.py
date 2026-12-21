@@ -87,6 +87,7 @@ INCOMING_TITLES: dict[str, str] = {
     "vision": "realized_by",
     "satisfies": "satisfied_by",
     "part_of": "units",
+    "uses": "used_by_components",
 }
 LINK_FIELDS = tuple(INCOMING_TITLES)
 LINK_TARGETS: dict[tuple[str, ObjectType], frozenset[ObjectType]] = {
@@ -98,6 +99,7 @@ LINK_TARGETS: dict[tuple[str, ObjectType], frozenset[ObjectType]] = {
     ("affects", ObjectType.OPEN_QUESTION): frozenset(ObjectType),
     ("satisfies", ObjectType.ARCH): frozenset({ObjectType.REQ}),
     ("part_of", ObjectType.DESIGN): frozenset({ObjectType.ARCH}),
+    ("uses", ObjectType.ARCH): frozenset({ObjectType.ARCH}),
 }
 # The marker table, defined once: the verb of a code marker, the types of the objects it may name,
 # and the key under which an object lists the places that carry the marker.
@@ -129,7 +131,7 @@ def _is_blank(value: Any) -> bool:
 
 Id = Annotated[StrictStr, AfterValidator(_check_link)]
 IdList = Annotated[list[Id], BeforeValidator(_as_list)]
-CodeRefList = Annotated[list[StrictStr], BeforeValidator(_as_list)]
+TextList = Annotated[list[StrictStr], BeforeValidator(_as_list)]
 
 
 def _source_rule(value: str | None, info: ValidationInfo) -> str | None:
@@ -207,7 +209,7 @@ class _Rated(_Content):
 
 
 class _Linked(_Base):
-    implemented_by: CodeRefList = Field(default_factory=list)
+    implemented_by: TextList = Field(default_factory=list)
 
 
 class Role(_Rated):
@@ -248,6 +250,8 @@ class Arch(_Content):
     PREFIX = ID_PREFIX[ObjectType.ARCH]
     type: Literal["arch"]
     satisfies: IdList = Field(min_length=1)
+    uses: IdList = Field(default_factory=list)
+    location: TextList = Field(default_factory=list)
 
 
 class Design(_Content):

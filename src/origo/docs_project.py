@@ -2,18 +2,21 @@
 
 conf.py holds the configuration as Python literals, so the build needs only Sphinx and
 sphinx-needs. The generated pages never write `.. role::`, because the need type `role` takes
-over that directive's name.
+over that directive's name. The Architecture page (REQ_COMPILE_ARCHITECTURE_PAGE) exists only when
+the spec has a component.
 """
 
 import os
 from pathlib import Path
 
-from origo.model import ObjectType
+from origo.model import Arch, ObjectType
 from origo.needs_export import dumps_needs_json
+from origo.query import component_questions
 from origo.sphinx_config import needs_config
 from origo.store import Spec
 
 PROJECT_FILES = ("needs.json", "conf.py", "index.rst")
+ARCHITECTURE_PAGE = "architecture.rst"
 
 
 def conf_py(project: str) -> str:
@@ -26,10 +29,28 @@ def conf_py(project: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def index_rst() -> str:
-    table = "Spec\n====\n\n.. needtable::\n   :columns: id, type, title, status\n"
+def index_rst(with_architecture: bool = False) -> str:
+    toctree = ".. toctree::\n   :maxdepth: 1\n\n   architecture\n\n" if with_architecture else ""
+    table = f"Spec\n====\n\n{toctree}.. needtable::\n   :columns: id, type, title, status\n"
     imports = [f'.. needimport:: needs.json\n   :filter: type == "{t.value}"\n' for t in ObjectType]
     return "\n".join([table, *imports])
+
+
+def architecture_rst(spec: Spec) -> str | None:
+    """The Architecture page, or None when the spec has no component."""
+    if not any(isinstance(loaded.obj, Arch) for loaded in spec.objects):
+        return None
+    ids = ", ".join(f'"{question.id}"' for question in component_questions(spec))
+    return (
+        "Architecture\n============\n\n"
+        ".. needtable:: Components\n"
+        '   :filter: type == "arch"\n'
+        "   :columns: id, title, status, satisfies, location, uses, used_by_components\n\n"
+        ".. needtable:: Questions that bind the components\n"
+        f"   :filter: id in [{ids}]\n"
+        "   :columns: id, title, status, affects\n"
+        "   :filter_warning: No open question binds a component.\n"
+    )
 
 
 def _topmost_new(out_dir: Path) -> Path | None:
@@ -47,11 +68,16 @@ def write_project(spec: Spec, out_dir: Path) -> None:
     out_dir = Path(os.path.abspath(out_dir))  # `build/../out` must not create `build/`
     top = _topmost_new(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    page = architecture_rst(spec)
     texts = {
         "needs.json": dumps_needs_json(spec),
         "conf.py": conf_py(spec.project.name),
-        "index.rst": index_rst(),
+        "index.rst": index_rst(page is not None),
     }
+    if page is None:
+        (out_dir / ARCHITECTURE_PAGE).unlink(missing_ok=True)
+    else:
+        texts[ARCHITECTURE_PAGE] = page
     for name, text in texts.items():
         (out_dir / name).write_text(text, encoding="utf-8")
     if top is not None:
@@ -60,5 +86,5 @@ def write_project(spec: Spec, out_dir: Path) -> None:
 
 def remove_project(out_dir: Path) -> None:
     """Delete the project files that exist; nothing else in out_dir, and never create it."""
-    for name in PROJECT_FILES:
+    for name in (*PROJECT_FILES, ARCHITECTURE_PAGE):
         (out_dir / name).unlink(missing_ok=True)

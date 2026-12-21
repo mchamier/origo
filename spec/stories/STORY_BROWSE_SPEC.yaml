@@ -36,27 +36,32 @@
   type: req
   title: origo compile writes a Sphinx-Needs project or refuses
   description: "`origo compile [SPEC_DIR] [-o OUT_DIR]` writes a Sphinx-Needs project into
-    OUT_DIR: needs.json (REQ_COMPILE_NEEDS_JSON), conf.py and index.rst. SPEC_DIR defaults
+    OUT_DIR: needs.json (REQ_COMPILE_NEEDS_JSON), conf.py and index.rst, and, when the spec
+    has a component, architecture.rst (REQ_COMPILE_ARCHITECTURE_PAGE). SPEC_DIR defaults
     to spec and OUT_DIR to build/docs, both resolve against the current directory, and
     OUT_DIR is created when it is missing. conf.py enables sphinx_needs and holds the
     configuration of REQ_SPHINX_CONFIG_FROM_MODEL as literal values, so the build needs only
     Sphinx and sphinx-needs. index.rst holds a needtable of all needs, then one needimport
-    of needs.json per need type, each filtered to that type. The generated pages use no `..
+    of needs.json per need type, each filtered to that type, and, when the spec has a
+    component, a toctree that names architecture.rst. The generated pages use no `..
     role::` directive, because the need type role takes over that directive's name. Exit
     status 0 means the project was written. Warning findings alone do not block: origo
     compile prints them to stdout in the form of REQ_FINDING_FORMAT, writes the project and
     exits with 0. When the spec has an error finding, origo compile prints all findings to
-    stdout in that form, writes nothing, removes the needs.json, conf.py and index.rst that
-    an earlier run left in OUT_DIR, and exits with 1. A usage error goes to stderr with exit
-    status 2."
+    stdout in that form, writes nothing, removes the needs.json, conf.py, index.rst and
+    architecture.rst that an earlier run left in OUT_DIR, and exits with 1. A usage error
+    goes to stderr with exit status 2."
   parent: STORY_BROWSE_SPEC
   implemented_by:
   - src/origo/docs_project.py
   - src/origo/cli.py
   status: approved
   source: "Marcin, 2026-12-09, STORY_BROWSE_SPEC review gate (origo generates the project,
-    compile writes a directory, one page, a refused compile removes the old output); paths,
-    file names, streams and exit statuses: AI proposal"
+    compile writes a directory, one page, a refused compile removes the old output);
+    Marcin, 2026-12-17, branch 3 brainstorm, for the overview of the architecture as a
+    table on the site; architecture.rst only when the spec has a component: AI call
+    approved with the design, Marcin, 2026-12-17; paths, file names, streams and exit
+    statuses: AI proposal"
   acceptance:
     - given: a spec with no error finding and no OUT_DIR on disk
       when: origo compile runs with its defaults
@@ -70,7 +75,8 @@
     - a spec with an error finding prints that finding to stdout, writes nothing and exits
       with 1
     - after a good compile, a compile of a spec with an error finding removes needs.json,
-      conf.py and index.rst from OUT_DIR, so no site can be built from the older spec
+      conf.py, index.rst and architecture.rst from OUT_DIR, so no site can be built from
+      the older spec
     - an unknown option prints a usage error to stderr and exits with 2
     - a spec with a role object builds with -W, and the generated index.rst holds no line
       that starts with `.. role::`
@@ -86,8 +92,8 @@
     declares. A need carries its ID, type, title and status; its links under the origo field
     names, each as a JSON array, parent included; the options of
     REQ_SPHINX_CONFIG_FROM_MODEL that the object sets or that its computed keys fill
-    (REQ_COMPILE_MARKER_OPTIONS), with implemented_by, implemented_in and verified_in as
-    arrays of strings and the others as strings; and its body in the content field, with no
+    (REQ_COMPILE_MARKER_OPTIONS), each with the JSON type that REQ_SPHINX_CONFIG_FROM_MODEL
+    gives it, an array of strings or a string; and its body in the content field, with no
     description key. A section's need has type vision, its heading text as title, and the
     options source and kind; its body is the section body verbatim as a literal block, or
     empty when the section body is empty. Any other need's body holds its description, its
@@ -121,9 +127,15 @@
     - given: a req whose implemented_by names two paths
       when: the spec is compiled and built
       then: its need keeps both as a two-item array and is imported, not dropped
+    - given: ARCH_A with location [src/a, src/b.py] and uses [ARCH_B]
+      when: the spec is compiled and built
+      then: ARCH_A's need has location ["src/a", "src/b.py"] and uses ["ARCH_B"], and
+        needimport imports it with no warning
   failure_cases:
     - a spec with an error finding leaves no needs.json in the output directory
       (REQ_COMPILE_PROJECT)
+    - ARCH_A whose location is written as the single text src/a gives a need whose
+      location is a one-item array holding src/a
 - id: REQ_SPHINX_CONFIG_FROM_MODEL
   type: req
   title: Sphinx-Needs configuration comes from the model
@@ -135,11 +147,11 @@
     and QuestionStatus, open and resolved included; the ID pattern of REQ_ID_FORMAT; and the
     options, each with an explicit JSON type. The options are the model's attributes that
     are neither need core fields (id, type, title, status and the body), link fields, nor
-    body parts: source, criticality, significance, kind, want, so_that and implemented_by;
-    and the computed keys of the model's marker table (REQ_RULE_MARKER_TARGETS),
-    implemented_in and verified_in. implemented_by, implemented_in and verified_in are
-    arrays of strings and every other option a string. This is the one list of options;
-    REQ_COMPILE_NEEDS_JSON refers to it."
+    body parts: source, criticality, significance, kind, want, so_that, implemented_by and
+    location; and the computed keys of the model's marker table (REQ_RULE_MARKER_TARGETS),
+    implemented_in and verified_in. implemented_by, location, implemented_in and
+    verified_in are arrays of strings and every other option a string. This is the one
+    list of options; REQ_COMPILE_NEEDS_JSON refers to it."
   parent: STORY_BROWSE_SPEC
   implemented_by:
   - src/origo/sphinx_config.py
@@ -151,13 +163,13 @@
     - given: the model
       when: needs_config() is called
       then: its need types are the model's nine types with their ID prefixes, its links
-        are the eight ID link fields with the incoming titles of REQ_LINK_TYPES and
-        REQ_DESIGN_LINKS, its statuses
-        are every value of Status and QuestionStatus, its ID regex is ID_PATTERN, and its
-        options are exactly the nine named, with implemented_by, implemented_in and
-        verified_in arrays of strings
+        are the ID link fields of the link table, all its rows but implemented_by, with
+        the incoming titles of REQ_LINK_TYPES and REQ_DESIGN_LINKS, its statuses are every
+        value of Status and QuestionStatus, its ID regex is ID_PATTERN, and its options
+        are exactly the ones named above, with implemented_by, location, implemented_in
+        and verified_in arrays of strings
   failure_cases:
-    - implemented_by, implemented_in and verified_in are options, not links
+    - implemented_by, location, implemented_in and verified_in are options, not links
     - a status that is in neither Status nor QuestionStatus is not in the configuration
     - a Sphinx build with this configuration logs no configuration or deprecation warning
 - id: REQ_DOCS_BUILD_CLEAN

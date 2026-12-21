@@ -1,7 +1,7 @@
 """Tests for the link and trace rules: link targets, parent cycles, implemented_by (Task 8)."""
 
 import pytest
-from support.specs import MINIMAL, arch, design, req, section, story
+from support.specs import ARCH_FILE, MINIMAL, arch, design, req, section, story
 
 from origo.findings import RULE_SEVERITY, Location
 from origo.rules import RULES
@@ -265,12 +265,16 @@ def test_unquoted_digit_reference_is_a_schema_error(make_spec):
 def test_rules_are_registered():
     assert sorted(r.id for r in RULES) == [
         "code-ahead-of-design",
+        "code-outside-component",
         "duplicate-id",
         "file-placement",
         "implemented-by",
         "link-target",
+        "location-overlap",
+        "location-path",
         "marker-target",
         "parent-cycle",
+        "uses-self",
     ]
     assert all(r.id in RULE_SEVERITY for r in RULES)
 
@@ -319,3 +323,22 @@ def test_valid_design_links_have_no_link_target_finding(make_spec):
     extra = arch("ARCH_A", "[REQ_A]") + design("DESIGN_A", "ARCH_A")
     _, findings = run(make_spec, {**MINIMAL, "stories/STORY_A.yaml": STORY_A + extra})
     assert pairs(findings) == []
+
+
+@pytest.mark.verifies("REQ_DESIGN_LINKS")
+@pytest.mark.parametrize(
+    "uses, extra, expected",
+    [
+        ("[REQ_A]", "", [("ARCH_A", "uses must target arch")]),
+        ("[ARCH_NOPE]", "", [("ARCH_A", "uses 'ARCH_NOPE' does not exist")]),
+        ("[ARCH_B]", arch("ARCH_B", "[REQ_A]"), []),
+    ],
+)
+def test_uses_targets_a_component(make_spec, uses, extra, expected):
+    files = {
+        **MINIMAL,
+        "stories/STORY_A.yaml": STORY_A,
+        ARCH_FILE: arch("ARCH_A", "[REQ_A]", uses=uses) + extra,
+    }
+    _, findings = run(make_spec, files)
+    assert pairs(findings) == expected

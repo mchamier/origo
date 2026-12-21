@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 from support.browse import sphinx_build
-from support.specs import MINIMAL, arch, git, git_init, marker, req
+from support.specs import ARCH_FILE, DESIGNED, MINIMAL, arch, git, git_init, marker, req, story
 
 from origo.cli import main
-from origo.docs_project import PROJECT_FILES, index_rst
+from origo.docs_project import ARCHITECTURE_PAGE, PROJECT_FILES, index_rst
 from origo.model import ObjectType
 from origo.sphinx_config import needs_config
 from origo.validate import run_validation
@@ -155,3 +155,73 @@ def test_compile_output_path_is_normalised_first(make_spec, monkeypatch):
     assert main(["compile", "-o", "build/../out"]) == 0
     assert not (root / "build").exists()
     assert (root / "out/.gitignore").read_text(encoding="utf-8") == "*\n"
+
+
+PAGE_TEXT = """\
+Architecture
+============
+
+.. needtable:: Components
+   :filter: type == "arch"
+   :columns: id, title, status, satisfies, location, uses, used_by_components
+
+.. needtable:: Questions that bind the components
+   :filter: id in ["OQ_A"]
+   :columns: id, title, status, affects
+   :filter_warning: No open question binds a component.
+"""
+
+PAGE_SPEC = {
+    **DESIGNED,
+    "stories/STORY_B.yaml": story("STORY_B") + req("REQ_B", "STORY_B"),
+    ARCH_FILE: arch("ARCH_A", "[REQ_A]", location="[src/a]", uses="[ARCH_B]")
+    + arch("ARCH_B", "[REQ_B]", location="[src/b.py]"),
+    "questions.yaml": (
+        "- id: OQ_A\n  type: open_question\n  title: T\n  status: open\n  affects: [ARCH_B]\n"
+    ),
+}
+
+INDEX_WITHOUT_PAGE = (
+    "Spec\n====\n\n.. needtable::\n   :columns: id, type, title, status\n\n"
+    + "\n".join(
+        f'.. needimport:: needs.json\n   :filter: type == "{t.value}"\n' for t in ObjectType
+    )
+)
+
+
+@pytest.mark.verifies("REQ_COMPILE_ARCHITECTURE_PAGE")
+def test_architecture_page(make_spec, tmp_path):
+    spec_dir = make_spec(PAGE_SPEC)
+    out = tmp_path / "out"
+    assert main(["compile", str(spec_dir), "-o", str(out)]) == 0
+    assert (out / ARCHITECTURE_PAGE).read_text(encoding="utf-8") == PAGE_TEXT
+    index = (out / "index.rst").read_text(encoding="utf-8")
+    assert index == index_rst(True)
+    assert ".. toctree::\n   :maxdepth: 1\n\n   architecture\n\n" in index
+    first = {n: (out / n).read_bytes() for n in ("architecture.rst", "index.rst", "needs.json")}
+    assert main(["compile", str(spec_dir), "-o", str(out)]) == 0
+    assert first == {n: (out / n).read_bytes() for n in first}
+
+
+@pytest.mark.verifies("REQ_COMPILE_ARCHITECTURE_PAGE", "REQ_COMPILE_PROJECT")
+def test_no_architecture_page_without_components(make_spec, tmp_path):
+    out = tmp_path / "out"
+    assert main(["compile", str(make_spec(MINIMAL)), "-o", str(out)]) == 0
+    assert not (out / ARCHITECTURE_PAGE).exists()
+    index = (out / "index.rst").read_text(encoding="utf-8")
+    assert index == INDEX_WITHOUT_PAGE == index_rst()
+    assert "toctree" not in index
+    assert main(["compile", str(make_spec(PAGE_SPEC)), "-o", str(out)]) == 0
+    assert (out / ARCHITECTURE_PAGE).is_file()
+    assert main(["compile", str(make_spec(MINIMAL)), "-o", str(out)]) == 0
+    assert not (out / ARCHITECTURE_PAGE).exists()
+
+
+@pytest.mark.verifies("REQ_COMPILE_PROJECT", "REQ_COMPILE_ARCHITECTURE_PAGE")
+def test_compile_refusing_removes_the_page(make_spec, tmp_path):
+    out = tmp_path / "out"
+    assert main(["compile", str(make_spec(PAGE_SPEC)), "-o", str(out)]) == 0
+    (out / "keep.txt").write_text("keep", encoding="utf-8")
+    broken = {**PAGE_SPEC, "stories/STORY_B.yaml": req("REQ_B", "STORY_NOPE")}
+    assert main(["compile", str(make_spec(broken)), "-o", str(out)]) == 1
+    assert sorted(p.name for p in out.iterdir()) == [".gitignore", "keep.txt"]

@@ -12,7 +12,16 @@ from origo.model import (
 )
 from origo.sphinx_config import needs_config, option_types
 
-OPTIONS = {"source", "criticality", "significance", "kind", "want", "so_that", "implemented_by"}
+OPTIONS = {
+    "source",
+    "criticality",
+    "significance",
+    "kind",
+    "want",
+    "so_that",
+    "implemented_by",
+    "location",
+}
 MARKER_OPTIONS = {"implemented_in", "verified_in"}
 OPTIONS = OPTIONS | MARKER_OPTIONS
 
@@ -33,6 +42,7 @@ def test_needs_config_derives_from_model():
         "vision": {"outgoing": "vision", "incoming": "realized_by"},
         "satisfies": {"outgoing": "satisfies", "incoming": "satisfied_by"},
         "part_of": {"outgoing": "part_of", "incoming": "units"},
+        "uses": {"outgoing": "uses", "incoming": "used_by_components"},
     }
     assert "implemented_by" not in config["needs_links"]
     fields = dict(config["needs_fields"])
@@ -42,6 +52,7 @@ def test_needs_config_derives_from_model():
     assert set(fields) == OPTIONS
     array = {"type": "array", "items": {"type": "string"}}
     assert fields.pop("implemented_by") == {"schema": array}
+    assert fields.pop("location") == {"schema": array}
     assert fields.pop("implemented_in") == {"schema": array}
     assert fields.pop("verified_in") == {"schema": array}
     assert all(spec == {"schema": {"type": "string"}} for spec in fields.values())

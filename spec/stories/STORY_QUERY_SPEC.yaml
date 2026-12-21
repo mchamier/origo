@@ -135,18 +135,24 @@
     outcome sections the story cites, in their `vision.md` order; the story; the roles in
     its `actor` and the screens in its `uses_screen`, in ID order; every requirement whose
     parent chain reaches the story, in ID order; the components whose `satisfies` names
-    any of those requirements, in ID order; the design units whose `part_of` names one of
-    those components, in ID order; the test objects in the spec that verify the story or
-    any of those requirements, in ID order; and every open question, open or
-    resolved, whose `affects` names any item listed before the questions, sections
-    included, in ID order. ID order is defined in REQ_QUERY_LIST. Each item therefore
-    carries the computed keys of REQ_QUERY_CODE_LOCATIONS, so the slice shows where code
-    implements its design units and where test code verifies its story, requirements,
-    components and design units. The same spec gives byte-identical output."
+    any of those requirements, in ID order; the components that the `uses` of those
+    components names and that are not listed already, in ID order, one level deep, so a
+    component that only such a used component uses is not listed; the design units whose
+    `part_of` names one of the components that satisfy those requirements, in ID order,
+    so a used component's design units are not listed; the test objects in the spec that
+    verify the story or any of those requirements, in ID order; and every open question,
+    open or resolved, whose `affects` names any item listed before the questions,
+    sections and used components included, in ID order. ID order is defined in
+    REQ_QUERY_LIST. Each item therefore carries the computed keys of
+    REQ_QUERY_CODE_LOCATIONS, so the slice shows where code implements its design units
+    and where test code verifies its story, requirements, components and design units.
+    The same spec gives byte-identical output."
   parent: STORY_QUERY_SPEC
   status: approved
   source: "Marcin, 2026-12-11, M1 brainstorm, for the components and design units in a
-    story's context and their code locations and tests; the rest: AI proposal"
+    story's context and their code locations and tests; the components that those
+    components use, one level deep and without their design units: AI call approved with
+    the design, Marcin, 2026-12-17, branch 3 brainstorm; the rest: AI proposal"
   implemented_by: [src/origo/query.py, src/origo/cli.py]
   acceptance:
     - given: STORY_A citing VISION_X, REQ_A under it, REQ_B under REQ_A, TEST_A verifying
@@ -168,8 +174,16 @@
       then: the item of DESIGN_A ends with implemented_in holding src/a.py:3, the item of
         REQ_B ends with verified_in holding tests/test_a.py:2, and no other item has either
         key
+    - given: the spec of the second item plus uses [ARCH_B] on ARCH_A, ARCH_C satisfying
+        REQ_A with uses [ARCH_A, ARCH_B], ARCH_D satisfying only a requirement of another
+        story, uses [ARCH_D] on ARCH_B, and OQ_E affecting ARCH_B
+      when: "`origo context STORY_A` runs"
+      then: it lists exactly VISION_X, STORY_A, REQ_A, REQ_B, ARCH_A, ARCH_C, ARCH_B,
+        DESIGN_A, TEST_A, TEST_S, OQ_A, OQ_C, OQ_D and OQ_E, in that order
   failure_cases:
     - an ID of another type than story (REQ_QUERY_ERRORS)
+    - ARCH_A satisfying REQ_A with uses [ARCH_B], and ARCH_B satisfying only a requirement
+      of another story with uses [ARCH_A], list ARCH_A and then ARCH_B, each once
 - id: REQ_QUERY_LIST
   type: req
   title: origo list filters objects by type, status and affects
@@ -211,7 +225,15 @@
     units counts the component's design file, `docs/design/<component ID>.yaml`, as
     holding them. A left-out component whose `satisfies`, or a left-out design unit whose
     `part_of`, parsed as IDs counts as an object the command would print when a loaded one
-    with the same links would be printed. Blocking is checked before the ID is looked up,
+    with the same links would be printed. `context` also prints the components that its
+    components use (REQ_QUERY_CONTEXT), and a left-out component that the `uses` of such a
+    component names counts as an object it would print; it prints no design unit of a
+    component listed only because another uses it, so that component's design file holds
+    nothing it prints. `origo architecture` prints every component
+    and no design unit or requirement (REQ_QUERY_ARCHITECTURE): it counts
+    `docs/design/architecture.yaml` as holding what it prints, also when no component
+    loaded, and every left-out component as an object it would print, while no design file
+    holds what it prints. Blocking is checked before the ID is looked up,
     so a requested object whose file failed to load gives its blocking findings, not
     `unknown ID`. A blocked
     command prints the blocking findings to stderr, in the line format of `origo validate`,
@@ -275,3 +297,19 @@
     - "`origo show DESIGN_A` when the design file that would hold DESIGN_A does not parse prints
       `unknown ID: DESIGN_A`, as for a requirement, because a design unit's file is not known
       without loading (OQ_QUERY_ERRORS_GAPS)"
+    - "`origo context STORY_A` when a component that a component of its slice uses is left
+      out for a schema finding prints that finding to stderr and exits with status 1"
+    - "`origo context STORY_A` when only the design file of a component that a component of
+      its slice uses does not parse prints the slice, writes `1 error(s) elsewhere; run
+      origo validate` to stderr, and exits with status 0"
+    - "`origo architecture` when docs/design/architecture.yaml does not parse, or is not
+      valid UTF-8, prints that file's finding to stderr, nothing to stdout, and exits with
+      status 1, also when no component loaded"
+    - "`origo architecture` when any component is left out for a schema finding prints that
+      finding to stderr, nothing to stdout, and exits with status 1"
+    - "`origo architecture` when a design file or a story file does not parse, or a design
+      unit is left out, prints its output (REQ_QUERY_ARCHITECTURE), writes `1 error(s)
+      elsewhere; run origo validate` to stderr, and exits with status 0"
+    - "`origo architecture spce`, where spce does not exist, prints [] to stdout, writes
+      `1 error(s) elsewhere; run origo validate` to stderr, and exits with status 0, the
+      line and the status that origo list gives (OQ_QUERY_ERRORS_GAPS)"

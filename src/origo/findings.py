@@ -26,9 +26,13 @@ RULE_SEVERITY: dict[str, Severity] = {
     "parent-cycle": Severity.ERROR,
     "implemented-by": Severity.ERROR,
     "marker-target": Severity.ERROR,
+    "location-path": Severity.ERROR,
+    "location-overlap": Severity.ERROR,
+    "uses-self": Severity.ERROR,
     "unexpected-file": Severity.WARNING,
     "marker-scan": Severity.WARNING,
     "code-ahead-of-design": Severity.WARNING,
+    "code-outside-component": Severity.WARNING,
 }
 
 
