@@ -17,6 +17,7 @@ def test_skill_frontmatter():
     assert names >= {
         "origo-spec",
         "origo-decide",
+        "origo-name",
         "origo-approve",
         "origo-review",
         "origo-implement",
@@ -232,3 +233,28 @@ def test_plans_are_not_tracked():
         ["git", "ls-files", "docs/plans"], cwd=REPO, capture_output=True, text=True
     )
     assert out.returncode == 0 and out.stdout == ""
+
+
+NAMING_STEPS = (
+    ".claude/skills/origo-spec/SKILL.md",
+    ".claude/skills/origo-decide/SKILL.md",
+    ".claude/skills/origo-interview/SKILL.md",
+    ".claude/skills/origo-implement/SKILL.md",
+    ".claude/skills/origo-review/SKILL.md",
+    ".claude/agents/spec-reviewer.md",
+    "spec/CLAUDE.md",
+)
+
+
+def test_naming_steps_point_to_origo_name():
+    def read(path):
+        return (REPO / path).read_text(encoding="utf-8")
+
+    missing = [p for p in NAMING_STEPS if "origo-name" not in read(p)]
+    assert missing == []
+    rules = read("CLAUDE.md").split("\n## Ground rules\n", 1)[1].split("\n## ", 1)[0]
+    assert "origo-name" in rules and "one decision per question" in rules
+    assert "one decision per question" in read(".claude/skills/origo-decide/SKILL.md")
+    assert "one question per decision" in read(".claude/skills/origo-review/SKILL.md")
+    reviewer = read(".claude/agents/spec-reviewer.md")
+    assert "**wording**" in reviewer and "|duplication|wording" in reviewer

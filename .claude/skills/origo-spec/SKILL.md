@@ -26,10 +26,10 @@ Make every spec change follow origo's conventions, so that the validator and the
 ## Workflow
 
 1. Find the home file from the placement table. A new story means a new `stories/<story id>.yaml`; its requirements, tests and questions go in the same file. Vision sections live in `vision.md`. A component (`arch`) goes in `docs/design/architecture.yaml` and a design unit in `docs/design/<ARCH id>.yaml`, under the project root. A component may name `location` (paths) and `uses` (`ARCH` IDs).
-2. Pick the ID: the type's prefix plus a semantic name. Check it is unique with `grep -rn "id: <ID>" spec docs/design`.
+2. Pick the ID with `origo-name`: the type's prefix plus a name for what the object requires, does or decides. Check it is unique with `grep -rn "id: <ID>" spec docs/design`.
 3. Fill in the fields:
-   - title
-   - description; for a req, one testable statement
+   - title, per `origo-name`
+   - description, per `origo-name`; for a req, one testable statement
    - links per the link table; write `vision` as a flow list, `[A, B]`
    - acceptance: at least one Given/When/Then for stories and reqs
    - failure cases wherever errors are possible

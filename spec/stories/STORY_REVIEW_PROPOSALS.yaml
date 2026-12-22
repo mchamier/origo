@@ -5,8 +5,9 @@
     Before the author is asked to approve proposed vision sections and objects,
     AI reviewers read them at a depth set by what changed. New stories, requirements and
     outcome sections get three independent personas: a requirements analyst, a skeptic and
-    an expert in the domain the proposals concern. A changed object gets one reviewer, and
-    a change to only the title or formatting gets only the deterministic checks. The
+    an expert in the domain the proposals concern. A changed object gets one reviewer,
+    also when only its title changed, and a change to formatting alone gets only the
+    deterministic checks. The
     author sees the merged findings and approves with them in view.
   actor: [ROLE_AUTHOR]
   want: to see independent reviews of the proposals before I approve them
@@ -21,7 +22,8 @@
     option B, which the AI had worded as "by risk, with three personas only for new
     stories and requirements"; so_that, tier table and acceptance: AI proposal; Marcin,
     2026-12-08, translated from Polish: "does our review skill check at the end whether the returned
-    comments make sense?"; the verification failure case: AI proposal'
+    comments make sense?"; the verification failure case: AI proposal; Marcin, 2026-12-22,
+    naming final review: a change to the title alone gets one reviewer'
   acceptance:
     - given: a new story, requirement or outcome section
       when: the approval starts
@@ -32,7 +34,10 @@
         resolution
       when: the approval starts
       then: one reviewer has reviewed its current text
-    - given: an object of which only the title or formatting changed
+    - given: an object of which only the title changed
+      when: the approval starts
+      then: one reviewer has reviewed its current text, its wording included (OQ_NAMING)
+    - given: an object of which only the formatting changed
       when: the approval starts
       then: it is shown once the deterministic checks pass, without an AI review
     - given: one change set with a new requirement and a changed question

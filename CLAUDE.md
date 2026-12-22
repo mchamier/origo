@@ -55,12 +55,12 @@ One session covers one plan task or one approval gate, then `/clear`. The SDD le
 1. `spec/` is the source of truth for what origo must do. `origo_goal.md` is the historical source that `source` fields cite. Plans live in `docs/plans/`, outside git, reference spec IDs, and are never the source of truth.
 2. Spec before code. Use `origo-spec` and `origo-decide`. Objects written by Claude are `proposed_by_ai`. Only Marcin approves, via `/origo-approve`, after an `origo-review` at the tier the change needs. Work flows vision → stories → spec → code.
 3. Tests that prove a requirement carry `@pytest.mark.verifies("REQ_…")`. A requirement gets `implemented_by` in the same commit as its code (`origo-implement`).
-4. Decisions are `open_question` objects with `resolution`, `alternatives`, `rationale` and `affects`.
+4. Decisions are `open_question` objects with `resolution`, `alternatives`, `rationale` and `affects`, one decision per question.
 5. Commits follow Conventional Commits, in English, one Kind per branch commit, and their body explains why the change was made (`origo-commit`). A commit that touches spec, src or tests ends with `Refs: <IDs>` (enforced by `.githooks/commit-msg`). Commits carry no co-author trailer. Every change reaches `main` as one squash commit of a `story/`, `ai/`, `spec/` or `docs/` branch, typed by the branch's main effect (`origo-merge`, OQ_MERGE_POLICY).
 6. `make check` passes before every commit, and green is claimed only together with the command output.
 7. Write the failing test first. Keep functions to about 40 lines or less, at most 4 local helpers, and nesting depth of at most 2.
 8. origo uses no proprietary third-party IP. The claude-orchestrator architecture is Marcin's own. The repo has a GitHub remote; only `main` goes there, and Marcin pushes it himself. `git push` and `gh` stay denied in `.claude/settings.json`; `archive/` tags stay local.
-9. Everything in the repo is in English.
+9. Everything in the repo is in English. Names and texts state what a thing requires, does or decides, not the plan, branch, task or review they came from (`origo-name`, OQ_NAMING).
 10. When a command, layout, convention, skill, agent or hook changes, update CLAUDE.md, `README.md` and the affected skills in the same commit; `origo-merge` checks them again before the squash. `tests/test_ai_tooling.py` guards the index.
 
 ## Skills
@@ -71,6 +71,7 @@ Project skills live in `.claude/skills/`. Each skill does one job, and skills wo
 |---|---|
 | `origo-spec` | Adding, changing, renaming or removing spec objects |
 | `origo-decide` | Recording an open question or one of Marcin's decisions |
+| `origo-name` | Choosing an ID, a title or a name, or writing a description, so it states what the thing requires, does or decides |
 | `origo-approve` | Marcin reviews and approves `proposed_by_ai` objects (user-only: `/origo-approve`) |
 | `origo-review` | Before asking Marcin to approve: reviews proposed objects by risk (three personas for new stories, requirements and outcomes), read-only |
 | `origo-interview` | Interviewing a non-technical author and writing an example spec (user-only: `/origo-interview`) |

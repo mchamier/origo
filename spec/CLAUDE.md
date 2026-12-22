@@ -31,7 +31,7 @@ origo's own spec: a Markdown vision plus YAML stories and requirements. The mode
 Pattern, matched by the whole ID: `^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ|ARCH|DESIGN)_[A-Z0-9]+(_[A-Z0-9]+)*$`.
 
 - The prefix is fixed per type: vision `VISION`, role `ROLE`, story `STORY`, screen `SCREEN`, req `REQ`, test `TEST`, open_question `OQ`, arch `ARCH`, design `DESIGN`.
-- origo uses semantic names.
+- origo uses semantic names: an ID states what the object requires, does or decides, never the work it came from (`origo-name`, OQ_NAMING).
 - IDs ending in `_EXAMPLE` are placeholders in documentation and are never real objects; this is a convention, not a model rule. No comment marker names such an ID (REQ_MARKER_SYNTAX).
 
 ## vision.md

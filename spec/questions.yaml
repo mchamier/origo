@@ -449,18 +449,19 @@
   source: "Marcin, 2026-11-13, STORY_STORE_TYPED_SPEC approval gate; Marcin, 2026-11-13,
     token-efficiency brainstorm; the tier-2 and tier-3 field lists and the fix check: AI
     proposal; Marcin, 2026-12-08, review-findings question; verification wording: AI
-    proposal"
+    proposal; Marcin, 2026-12-22, naming final review: a change to the title alone gets
+    one reviewer; the reason in the rationale: AI proposal"
   resolution: >-
     Proposals are reviewed by risk before the author is asked to approve. A new
     story, requirement or outcome section is reviewed independently by three personas: a
     requirements analyst, a skeptic and an expert in the domain the proposals concern. A
-    change to the content or provenance of an existing object or section (description,
-    acceptance, failure cases, want, so_that, source, significance, criticality, link
-    fields, a section body or kind, an ID rename, or a question's resolution, alternatives
-    or rationale) gets one reviewer, and so do a deleted object, whose reviewer checks for
+    change to the content or provenance of an existing object or section (title,
+    description, acceptance, failure cases, want, so_that, source, significance,
+    criticality, link fields, a section body or kind, an ID rename, or a question's
+    resolution, alternatives or rationale) gets one reviewer, and so do a deleted object, whose reviewer checks for
     dangling links, and a new object of any other type (role,
-    screen, test, open question, context or out_of_scope section). A change to the title
-    or formatting alone gets only the deterministic checks. One reviewer checks the fixes
+    screen, test, open question, context or out_of_scope section). A change to formatting
+    alone gets only the deterministic checks. One reviewer checks the fixes
     after a review. Each finding is verified against the current text, the spec rules and
     the cited source before it is fixed or shown; a rejected finding keeps its reason in
     the review record. The author is asked only after the findings are merged and the
@@ -480,6 +481,10 @@
     - The review as steps inside origo-approve (rejected 2026-11-13, because skills are
       atomic)
     - The review as a process rule in CLAUDE.md only, outside the spec (rejected 2026-11-13)
+    - A change to the title or formatting alone gets only the deterministic checks, because
+      Marcin chose review by risk (option B), and the AI proposal for the tier-3 list put a
+      title change in the lowest tier (decided Marcin, 2026-11-13, token-efficiency
+      brainstorm; superseded 2026-12-22)
   rationale: 'Marcin said, translated from Polish: "We need at least 3 personas for the
     review: a requirements analyst, a skeptic and someone from the domain it concerns; only
     then ask for approval." He added that skills must be atomic, and asked whether origo''s
@@ -488,7 +493,9 @@
     largest session''s weighted tokens, at 200-400k context each. Marcin chose option B, which the AI had worded as "by risk,
     with three personas only for new stories and requirements". On 2026-12-08 Marcin asked
     whether the review checks that returned findings make sense; until then only the plan
-    reviews were checked that way, by hand.'
+    reviews were checked that way, by hand. On 2026-12-22 Marcin chose that a change to the
+    title alone gets one reviewer too, which brings this rule in line with OQ_NAMING, where
+    spec-reviewer checks the wording also when only a title changes.'
   affects: [STORY_REVIEW_PROPOSALS, STORY_APPROVE_PROPOSALS]
 - id: OQ_SPEC_FORMAT_EDGE_CASES
   type: open_question
@@ -1300,3 +1307,57 @@
     approved text changes, while headings would also have reworded that question's
     resolution.
   affects: [REQ_COMPILE_ARCHITECTURE_PAGE, OQ_SOURCE_STRUCTURE_EDGE_CASES]
+- id: OQ_NAMING
+  type: open_question
+  title: What do origo's names and texts state, and where does the context of their writing go?
+  description: "origo's spec uses semantic IDs (REQ_ID_FORMAT), but no rule said what a name
+    reflects, and names and texts were often taken from the work that produced them:
+    questions named after the review that settled several points at once, descriptions that
+    cite milestones and branches. Plans live outside git and are never the source of truth
+    (OQ_PLANS_LOCATION), while IDs and texts stay in the spec, the code, the tests and the
+    commit history."
+  status: resolved
+  source: "Marcin, 2026-12-22, naming brainstorm (the rule, a skill of its own that every
+    naming step points to, names and texts of every kind, from now on with the cleanup of
+    existing ones later); everything else in the description, resolution and rationale, and
+    the reason of the third alternative: AI proposals shown to Marcin in the same brainstorm"
+  resolution: "A name or a text states what a thing requires, does or decides, in the terms
+    of the goal it serves, and stays true and readable without the plan, branch, task,
+    review or milestone in which it was written: a reader who never saw the plan
+    understands it, and it is still true after the branch is merged. The rule covers the
+    IDs of every type, titles and vision headings, description, acceptance and
+    failure_cases, a question's title, resolution and rationale, and the names in code
+    (modules, functions, tests, fixtures, rule names, finding messages, commands) and in
+    the AI layer (skills, agents). Words of that kind appear only where they are the
+    thing's subject, as in a question about plans, or where they name a thing of the
+    domain, as a bug fix or a review that a user writes. The rule concerns what a name
+    states, not its language: a user's spec keeps the author's language in its texts
+    (OQ_SPEC_LANGUAGE). The context of the writing goes to source when the content comes
+    from the author or a cited document (REQ_PROVENANCE); an AI-written object keeps no
+    source, and the context of its writing goes to the commit body or the review record. A
+    superseded decision keeps its history in alternatives, as origo-decide records it. Each
+    decision is its own question, named after what it decides; a point that belongs to an
+    existing question extends it and keeps its ID. The skill origo-name holds the rule,
+    every step that creates a name or such a text points to it, and spec-reviewer checks
+    it, also when only an ID or a title changes (OQ_REVIEW_BEFORE_APPROVAL). Existing names
+    and texts keep their wording until they are rewritten, and an existing ID changes only
+    with Marcin's consent, through origo-spec. Names of work artifacts (plan and brief
+    files, review records, branches, tags) are outside the rule, and commit subjects keep
+    origo-commit's rule. The ID style of specs written by an
+    interview stays open (OQ_ID_STYLE)."
+  alternatives:
+    - "The cleanup of every existing name and text together with the rule (rejected by
+      Marcin 2026-12-22: the cleanup comes later, in its own change)"
+    - "The rule as a few lines of spec/CLAUDE.md and the origo-spec skill, without a skill
+      of its own (rejected by Marcin 2026-12-22: one atomic skill that every naming step
+      points to)"
+    - "A mechanical check, a meta-test with a list of forbidden context words (not taken
+      2026-12-22; reason, an AI proposal: false alarms where plans or reviews are the
+      subject, as in OQ_PLAN_SHAPE, while the reviewer's check covers new text)"
+  rationale: "An ID outlives the work that created it: it stays in markers, Refs lines and
+    links. A name that names the work means nothing once the plan is gone, and a text that
+    says where it was written may become false after the merge. One skill keeps the rule in
+    one place, as each origo skill does one job, and the reviewer's check catches what the
+    writing missed."
+  affects: [REQ_ID_FORMAT, REQ_PROVENANCE, REQ_QUESTION_LIFECYCLE, OQ_DECISION_RECORDS,
+    OQ_REVIEW_BEFORE_APPROVAL, OQ_SPEC_LANGUAGE, OQ_ID_STYLE]

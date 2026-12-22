@@ -72,7 +72,7 @@ Afterwards:
 
 1. Save the transcript verbatim and write `notes.md`: number of questions, checklist coverage, friction, missing schema concepts.
 2. Write `examples/<app>/spec/` with `origo-spec` and `spec/CLAUDE.md`: a `vision.md` and one file per story. Use `proposed_by_ai`, and put the author's verbatim quote in `source`. Name AI-written fields in `source` as "AI proposal"; an object the AI proposed entirely has no `source`. Then run `uv run origo validate examples/<app>/spec` and fix every error: the edit hook validates only `spec/`.
-3. Keep the author's language in titles, descriptions and quotes. Keys and IDs stay English.
+3. Keep the author's language in titles, descriptions and quotes. Keys and IDs stay English. Name and word every object per `origo-name`.
 
 ## Use outside Claude Code
 

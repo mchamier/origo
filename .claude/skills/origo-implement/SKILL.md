@@ -29,7 +29,7 @@ Turn one approved requirement into tested code that is linked back to the spec.
 
 1. Run `origo-trace` on the requirement.
 2. Follow superpowers:test-driven-development. Write one failing test per acceptance criterion and per failure case, each marked `verifies`, and see each one fail.
-3. Write the minimal code per `src/origo/CLAUDE.md`.
+3. Write the minimal code per `src/origo/CLAUDE.md`, and name modules, functions, tests, fixtures, rule names, finding messages and commands per `origo-name`.
 4. Add the code path to the requirement's `implemented_by`, in the same commit.
 5. Run `make check` (superpowers:verification-before-completion) and paste the output.
 6. Commit per `origo-commit`, with `Refs:`.
