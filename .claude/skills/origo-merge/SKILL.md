@@ -18,7 +18,7 @@ description: Use when a story or topic branch is finished and goes into main, or
 
 - Merge only when Marcin asks.
 - Stop when the working tree is not clean, when `make check` fails, or when the final branch review is missing or has open findings.
-- When `tools/squash_refs.py` prints nothing and the squash touches `spec/`, `src/` or `tests/`, ask Marcin for the IDs.
+- When `tools/squash_refs.py` prints nothing and the squash touches `spec/`, `docs/design/`, `src/` or `tests/`, ask Marcin for the IDs.
 
 ## Workflow
 

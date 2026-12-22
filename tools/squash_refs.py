@@ -16,9 +16,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from check_commit_refs import ID, known_ids, refs_from_message, removed_ids
+from check_commit_refs import ID, WATCHED, known_ids, refs_from_message, removed_ids
 
-KIND_PREFIXES = ("REQ_", "STORY_", "VISION_", "OQ_")
+KIND_PREFIXES = ("DESIGN_", "ARCH_", "REQ_", "STORY_", "VISION_", "OQ_")
 KEY = "Refs: "
 
 
@@ -70,7 +70,7 @@ def main(argv: Sequence[str]) -> int:
     head, tip = _git("rev-parse", "HEAD"), _git("rev-parse", branch)
     top = _git("rev-parse", "--show-toplevel")
     log = _git("log", "--topo-order", "--reverse", "--format=%B%x00", f"{base}..{branch}")
-    diff = _git("diff", "--no-renames", "-U0", f"{base}...{branch}", "--", "spec/")
+    diff = _git("diff", "--no-renames", "-U0", f"{base}...{branch}", "--", *WATCHED)
     failed = next((r for r in (head, tip, top, log, diff) if r.returncode != 0), None)
     if failed is not None:
         print(failed.stderr, end="", file=sys.stderr)

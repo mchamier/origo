@@ -11,8 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from markers import collect_verified_ids
-from support.specs import MINIMAL, REPO, git, git_init, marker
+from support.specs import MINIMAL, git, git_init, marker
 
 from origo import cli, code_markers
 from origo.code_markers import (
@@ -372,10 +371,3 @@ def test_no_scan_without_a_project(tmp_path, make_spec):
     spec, findings = load_spec(spec_dir)
     assert spec.markers == ()
     assert "marker-scan" not in {f.rule for f in findings}
-
-
-def test_own_repository_markers_match_tools_markers():
-    spec, _ = load_spec(REPO / "spec")
-    verified = {mk.target for mk in spec.markers if mk.verb == VERIFIES}
-    assert verified == set(collect_verified_ids(REPO / "tests", REPO))
-    assert [mk for mk in spec.markers if mk.verb == IMPLEMENTS] == []

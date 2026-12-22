@@ -1001,17 +1001,23 @@
   title: Is implemented_by on stories, requirements and tests retired once markers cover
     origo's code?
   description: From M1 on, code points to the design unit it implements with a marker, and
-    origo computes the reverse link (OQ_DESIGN_LAYER). Stories, requirements and tests
-    still carry implemented_by paths, which the M0 code needs and which M1 branches 1 and 2
-    still write. Marcin keeps implemented_by for now. Recommendation is to retire it after
-    M1 branch 3, once every requirement with code is reached through a component and its
-    design units. A design unit links to no requirement (OQ_RECORD_DESIGN_EDGE_CASES), so
-    whether a requirement is implemented would then be judged per component. This question
-    does not change OQ_CODE_REF_CHECKS, and REQ_RULE_IMPLEMENTED_BY_EXISTS applies until it
-    is resolved.
+    origo computes the reverse link (OQ_DESIGN_LAYER). Stories, requirements and tests still
+    carry implemented_by paths, which the M0 code needs and which M1 branches 1 and 2 still
+    write. Marcin keeps the existing implemented_by values for now, also when their code is
+    later changed through a design unit, and code written through an approved design unit
+    gets none (OQ_CODE_THROUGH_DESIGN). Recommendation is to retire it after M1 branch 3,
+    once every requirement with code is reached through a component and its design units. A
+    design unit links to no requirement (OQ_RECORD_DESIGN_EDGE_CASES), so whether a
+    requirement is implemented would then be judged per component. This question does not
+    change OQ_CODE_REF_CHECKS, and REQ_RULE_IMPLEMENTED_BY_EXISTS applies until it is
+    resolved. STORY_IMPLEMENT_STORY's acceptance and its first failure case still name
+    implemented_by links; the story is revised when this question is resolved.
   status: open
   source: "Marcin, 2026-12-11, M1 brainstorm (keep implemented_by for now); recommendation:
-    AI proposal"
+    AI proposal; existing values kept, also when their code is later changed through a design
+    unit, and no implemented_by for code written through a design unit: Marcin,
+    2026-12-22, branch 3b brainstorm; the sentence on STORY_IMPLEMENT_STORY: AI proposal,
+    Marcin chose to keep the story's text (plan review, 2026-12-22)"
   affects: [REQ_RULE_IMPLEMENTED_BY_EXISTS, STORY_IMPLEMENT_STORY, OQ_CODE_REF_CHECKS,
     STORY_RECORD_DESIGN, REQ_LINK_TYPES]
 - id: OQ_SOURCE_STRUCTURE
@@ -1361,3 +1367,41 @@
     writing missed."
   affects: [REQ_ID_FORMAT, REQ_PROVENANCE, REQ_QUESTION_LIFECYCLE, OQ_DECISION_RECORDS,
     OQ_REVIEW_BEFORE_APPROVAL, OQ_SPEC_LANGUAGE, OQ_ID_STYLE]
+- id: OQ_CODE_THROUGH_DESIGN
+  type: open_question
+  title: Does product code change only through an approved design unit?
+  description: "Code points to the design unit it implements with an implements marker,
+    and origo computes the reverse link (OQ_DESIGN_LAYER). origo-implement implemented one
+    approved requirement at a time (OQ_GOAL_LAYER), whether or not a design unit described
+    the code it wrote or changed."
+  status: resolved
+  source: "Marcin, 2026-12-22, branch 3b brainstorm (the rule, chosen from AI options; two
+    modes rejected; existing code gains a unit when it is next changed); the wording, the
+    description, the scope, the rationale and the reason of the alternative: AI proposal"
+  resolution: "origo-implement implements one approved design unit at a time, and the
+    product code it writes or changes carries an implements marker that names that unit.
+    Product code that no approved design unit covers is not written or changed, a bug fix
+    included, until origo-design has drafted a unit for it and Marcin has approved the unit.
+    When no component holds the code, origo-architect drafts the component first, and Marcin
+    approves it before its units are drafted. Existing code gains its unit when it is next
+    changed. Tests are written with the unit they verify and carry verifies markers as
+    OQ_TEST_LINKING decides; a change to tests alone, tests/support/ included, needs no
+    unit. Product code is every file that git lists under src/origo/ in origo's repository,
+    whether or not a component's location holds it yet. Outside the rule are the AI layer
+    (skills, agents, hooks, tools/ and the CLAUDE.md files), build files (Makefile,
+    pyproject.toml), spec/ and docs/design/. This replaces the sentence of OQ_GOAL_LAYER
+    that origo-implement still implements one approved requirement at a time."
+  alternatives:
+    - "Two modes: through design units where they exist, and through requirements with
+      implemented_by elsewhere (rejected by Marcin 2026-12-22; reason, an AI proposal: two
+      ways of implementing side by side, and implemented_by keeps growing, against the
+      recommendation of OQ_RETIRE_IMPLEMENTED_BY)"
+  rationale: "Work flows from the requirements through the design to code (OQ_DESIGN_LAYER):
+    the design of new and changed product code is recorded and approved before that code,
+    as a requirement is. Existing code gains its unit when it is next changed, so nothing is
+    rewritten at once; until then the design trails the code that no change has reached. A
+    design unit is a piece that one task implements, and a new one gets one reviewer, as a
+    new object of a type other than story, requirement or outcome section does
+    (OQ_REVIEW_BEFORE_APPROVAL), so the extra record costs one short review. The cost is that
+    a bug fix in code that no unit covers waits until a unit is drafted and approved."
+  affects: [STORY_IMPLEMENT_STORY, OQ_GOAL_LAYER]

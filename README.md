@@ -9,7 +9,7 @@ origo is an AI spec framework: a non-technical author describes an app in conver
 ## Setup
 
 - `uv sync`: install origo with its dev and docs groups.
-- `git config core.hooksPath .githooks`: enable the commit hooks, which run `make check` before every commit and require `Refs:` lines when `spec/`, `src/` or `tests/` change.
+- `git config core.hooksPath .githooks`: enable the commit hooks, which run `make check` before every commit and require `Refs:` lines when `spec/`, `docs/design/`, `src/` or `tests/` change.
 
 ## Commands
 

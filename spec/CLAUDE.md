@@ -121,7 +121,7 @@ Success measures:
 | `satisfies` | arch | req | 1..n | `satisfied_by` |
 | `part_of` | design | arch | exactly one ID, never a list | `units` |
 | `uses` | arch | arch | 0..n | `used_by_components` |
-| `implemented_by` (code references, not ID links) | story, req, test | `path[::symbol]`, never a commit; where a path may point is REQ_RULE_IMPLEMENTED_BY_EXISTS | 0..n | none |
+| `implemented_by` (code references, not ID links) | story, req, test | `path[::symbol]`, never a commit; where a path may point is REQ_RULE_IMPLEMENTED_BY_EXISTS; code written through a design unit gets none (OQ_RETIRE_IMPLEMENTED_BY) | 0..n | none |
 
 List-valued fields in this table, `implemented_by` included, also accept a single scalar, and a null one counts as empty. `location` holds paths under the project root, each a file or a directory, with `/` as the separator, not IDs, code references or code locations (REQ_ARCH_LOCATION). Every ID in a link must match the ID pattern, so write `vision` as a flow list, `[A, B]`: without the brackets, `A, B` is one invalid ID.
 
@@ -153,7 +153,6 @@ List-valued fields in this table, `implemented_by` included, also accept a singl
     - given: a precondition
       when: an action
       then: an observable result
-  implemented_by: [src/origo/thing.py]   # added when the code lands
 ```
 
 `so_that` is left out on purpose. The quote states no benefit, so the field is a gap to fill before approval, with the author's words; never invent one.

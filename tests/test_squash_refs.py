@@ -66,12 +66,15 @@ def _write_roles(repo: Path, *ids: str) -> None:
     (repo / "spec/roles.yaml").write_text("".join(ROLE.format(i) for i in ids))
 
 
-def _repo(tmp_path: Path) -> Path:
+def _repo(tmp_path: Path, design: str | None = None) -> Path:
     _git(tmp_path, "init", "-b", "main")
     (tmp_path / "spec").mkdir()
     (tmp_path / "spec/project.yaml").write_text("name: demo\nschema_version: 0\nlanguage: en\n")
     _write_roles(tmp_path, "ROLE_A", "ROLE_OLD")
-    _git(tmp_path, "add", "spec")
+    if design is not None:
+        (tmp_path / "docs/design").mkdir(parents=True)
+        (tmp_path / "docs/design/architecture.yaml").write_text(design)
+    _git(tmp_path, "add", *(["spec", "docs"] if design is not None else ["spec"]))
     _git(tmp_path, "commit", "-m", "base")
     _git(tmp_path, "checkout", "-b", "story/x")
     return tmp_path
@@ -102,6 +105,20 @@ def test_main_keeps_an_id_the_branch_removes(
     _write_roles(repo, "ROLE_A")  # ROLE_OLD exists on main and goes
     _git(repo, "commit", "-a", "-m", "drop\n\nRefs: ROLE_A, ROLE_OLD")
     assert _run(repo, monkeypatch, capsys) == (0, "Refs: ROLE_A, ROLE_OLD\n", "")
+
+
+def test_main_keeps_a_design_id_the_branch_removes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path, design="- id: ARCH_GONE\n  type: arch\n")
+    _git(repo, "rm", "-q", "docs/design/architecture.yaml")
+    _git(repo, "commit", "-m", "drop\n\nRefs: ROLE_A, ARCH_GONE")
+    assert _run(repo, monkeypatch, capsys) == (0, "Refs: ARCH_GONE, ROLE_A\n", "")
+
+
+def test_kinds_put_design_first() -> None:
+    message = "x\n\nRefs: OQ_A, REQ_B, ROLE_C, ARCH_D, STORY_E, DESIGN_F"
+    assert collect_refs([message]) == ["DESIGN_F", "ARCH_D", "REQ_B", "STORY_E", "OQ_A", "ROLE_C"]
 
 
 def test_main_leaves_out_an_id_created_and_removed_on_the_branch(

@@ -41,7 +41,9 @@ def spec_line(root: Path) -> str:
     spec = root / "spec"
     if not spec.is_dir():
         return "Spec: not created yet"
+    design = root / "docs" / "design"
     files = [*spec.rglob("*.yaml"), *spec.rglob("*.yml"), spec / "vision.md"]
+    files += [design / "architecture.yaml", *sorted(design.glob("ARCH_*.yaml"))]
     texts = [read(f) for f in files]
     proposed = sum(len(PROPOSED.findall(t)) for t in texts)
     opened = sum(len(OPEN.findall(t)) for t in texts)

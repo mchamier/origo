@@ -8,7 +8,8 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from origo.store import load_spec
+from origo.model import VERIFIES
+from origo.store import is_design_file_name, load_spec
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -18,21 +19,31 @@ def load(path: Path) -> Any:
     return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
 
 
-def object_files() -> list[Path]:
-    """Object files of the spec: spec/*.yaml except project.yaml, plus spec/stories/*.yaml."""
-    top = sorted(p for p in (REPO / "spec").glob("*.yaml") if p.name != "project.yaml")
-    return top + sorted((REPO / "spec/stories").glob("*.yaml"))
+def object_files(root: Path = REPO) -> list[Path]:
+    """Object files under root: the spec's, then docs/design/architecture.yaml and design files."""
+    top = sorted(p for p in (root / "spec").glob("*.yaml") if p.name != "project.yaml")
+    files = top + sorted((root / "spec/stories").glob("*.yaml"))
+    design = root / "docs/design"
+    if (design / "architecture.yaml").is_file():
+        files.append(design / "architecture.yaml")
+    return files + sorted(p for p in design.glob("*.yaml") if is_design_file_name(p.name))
 
 
-def own_spec_items() -> list[dict[str, Any]]:
-    """Every object of origo's own spec, as raw dicts."""
-    return [item for path in object_files() for item in load(path) or []]
+def own_spec_items(root: Path = REPO) -> list[dict[str, Any]]:
+    """Every object of origo's own spec and design, as raw dicts."""
+    return [item for path in object_files(root) for item in load(path) or []]
 
 
 def own_spec_ids() -> set[str]:
     """The IDs that load_spec reads from origo's own spec, sections included."""
     spec, _ = load_spec(REPO / "spec")
     return {oid for oid, _, _ in spec.occurrences()}
+
+
+def own_verified_ids() -> set[str]:
+    """The IDs that origo's own `verifies` markers name, read by the scanner."""
+    spec, _ = load_spec(REPO / "spec")
+    return {m.target for m in spec.markers if m.verb == VERIFIES}
 
 
 DEFAULT_PROJECT = "name: demo\nschema_version: 0\nlanguage: en\n"

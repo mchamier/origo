@@ -2,7 +2,7 @@
 
 Usage: check_commit_refs.py <message-file>
 
-Run by .githooks/commit-msg. A commit that stages spec/, src/ or tests/ needs
+Run by .githooks/commit-msg. A commit that stages spec/, docs/design/, src/ or tests/ needs
 ``Refs:`` lines that name IDs of the spec or IDs the commit removes.
 """
 
@@ -14,10 +14,13 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from origo.model import ID_PATTERN
+
 REPO = Path(__file__).resolve().parents[1]
-ID = re.compile(r"^(VISION|ROLE|STORY|SCREEN|REQ|TEST|OQ)_[A-Z0-9]+(_[A-Z0-9]+)*$")
+ID = re.compile(ID_PATTERN)
 REMOVED = re.compile(r"^-\s*(?:-\s+)?id:\s*(\S+)")
-GUARDED = ("spec/", "src/", "tests/")
+GUARDED = ("spec/", "docs/design/", "src/", "tests/")
+WATCHED = ("spec/", "docs/design/")  # where a removed ID can come from
 
 
 def refs_from_message(message: str) -> list[str]:
@@ -35,7 +38,7 @@ def removed_ids(diff: str) -> set[str]:
 
 
 def needs_refs(staged: Iterable[str]) -> bool:
-    """True when a staged path lies in spec/, src/ or tests/."""
+    """True when a staged path lies in spec/, docs/design/, src/ or tests/."""
     return any(path.startswith(GUARDED) for path in staged)
 
 
@@ -84,6 +87,11 @@ def staged_paths() -> list[str]:
     return _git("diff", "--cached", "--no-renames", "--name-only").splitlines()
 
 
+def removed_in_index() -> set[str]:
+    """The IDs the staged changes remove from spec/ and docs/design/."""
+    return removed_ids(_git("diff", "--cached", "--no-renames", "-U0", "--", *WATCHED))
+
+
 def main(argv: Sequence[str]) -> int:
     """Check the message file git passes to the commit-msg hook."""
     if len(argv) != 1:
@@ -93,7 +101,7 @@ def main(argv: Sequence[str]) -> int:
     if not needs_refs(staged):
         return 0
     known = known_ids(REPO / "spec")
-    removed = removed_ids(_git("diff", "--cached", "--no-renames", "-U0", "--", "spec/"))
+    removed = removed_in_index()
     message = Path(argv[0]).read_text(encoding="utf-8")
     errors = check_refs(message, staged, known, removed)
     for error in errors:

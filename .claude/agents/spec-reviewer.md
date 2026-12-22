@@ -22,7 +22,7 @@ Give an independent semantic review of new or changed spec objects, so that Marc
 ## Inspect
 
 - Input: a git range or a list of IDs. The default is every uncommitted change under `spec/` and `docs/design/`: list files with `git status --porcelain -uall -- spec docs/design`, diff tracked files with `git diff HEAD -- spec docs/design`, and read untracked files whole.
-- Read the files the dispatch names. When it names none, read the objects in scope, their cited sources, `spec/vision.md` and the questions that affect them. Check the rest of `spec/` for duplicates and conflicts with `grep`, rather than reading it whole.
+- Read the files the dispatch names. When it names none, read the objects in scope, their cited sources, `spec/vision.md` and the questions that affect them. Check the rest of `spec/` and `docs/design/` for duplicates and conflicts with `grep`, rather than reading it whole.
 - For the `wording` check, read `.claude/skills/origo-name/SKILL.md`: its sections "By kind", "Words of the work" and "One decision, one question".
 
 ## Workflow
@@ -34,6 +34,8 @@ Check each new or changed object:
    - an `outcome` section states its outcome, who it serves, its boundaries and measurable success measures; a missing one is major
    - a story has full Connextra fields (`actor`, `want`, `so_that`) and `significance`, and its `so_that` is consistent with the cited outcome; a missing `want`, `so_that`, `actor` or `significance` is major before approval, and an AI-written `so_that` must be named in `source`, never presented as the author's words
    - vision sections are not judged on Given/When/Then; stories are
+   - a component states its responsibility and interface, serves what `satisfies` names, its `location` and `uses` fit its description and the source tree, and no responsibility belongs to two components
+   - a design unit is one cohesive piece, not one function, under the right component, with failure cases
 3. **scope**: consistent with `VISION_ORIGO` and checked against the `out_of_scope` sections of `vision.md`.
 4. **structure**: semantically right parent and links; a story cites only `outcome` sections, and each cited section really supports the story.
 5. **duplication**: no conflicts with existing objects, sections or resolved questions.

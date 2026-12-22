@@ -8,7 +8,7 @@ Write the failing test first, see it fail for the expected reason, then write th
 
 ## Markers
 
-A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--strict-markers` is on, so the marker is registered in `pyproject.toml`. A test may also be linked by a comment marker (`origo: verifies REQ_…`); the pytest marker is the form for Python. Marker text in a test is built only through `support.specs.marker()`, so no test source holds a line the scan reads. Meta-tests (for example `test_ai_tooling.py`) are never marked.
+A test carries `verifies` at its level, `@pytest.mark.verifies("…")` in Python: the design unit for a test of its own functions, the component for a test across components or through the CLI, the requirement or story for a test of its acceptance or failure case. `--strict-markers` is on, so the marker is registered in `pyproject.toml`. A test may also be linked by a comment marker (`origo: verifies REQ_…`); the pytest marker is the form for Python. Marker text in a test is built only through `support.specs.marker()`, so no test source holds a line the scan reads. Meta-tests (for example `test_ai_tooling.py`) are never marked.
 
 ## Helpers
 
@@ -18,9 +18,10 @@ A test that proves a requirement carries `@pytest.mark.verifies("REQ_…")`. `--
 - `support.ai.plan_docs_missing_model(plans_dir)`: the new plan documents (dated from 2026-12-08) whose task lines or briefs name no model and effort.
 
 - `support.specs.load(path)`: a YAML file as plain dicts and lists.
-- `support.specs.object_files()`: the object files of the spec, `spec/*.yaml` except `project.yaml`, plus `spec/stories/*.yaml`.
-- `support.specs.own_spec_items()`: every YAML object of origo's own spec as a raw dict.
-- `support.specs.own_spec_ids()`: the IDs that `load_spec` reads from `spec/`, sections included.
+- `support.specs.object_files(root=REPO)`: the object files of the spec, `spec/*.yaml` except `project.yaml`, plus `spec/stories/*.yaml`, `docs/design/architecture.yaml` and the design files directly in `docs/design/`.
+- `support.specs.own_spec_items(root=REPO)`: every YAML object of the spec and the design as a raw dict.
+- `support.specs.own_spec_ids()`: the IDs that `load_spec` reads from `spec/` and `docs/design/`, sections included.
+- `support.specs.own_verified_ids()`: the IDs that origo's own `verifies` markers name, read by the scanner.
 
 - `make_spec` (fixture in `tests/conftest.py`): `make_spec(files, project=DEFAULT_PROJECT)` writes the files, keyed by path relative to `spec/` (`../docs/design/ARCH_A_EXAMPLE.yaml` writes into the design directory of the project), plus a `project.yaml` (none when `project` is None) under a fresh `tmp_path/project/spec` and returns that directory. Each call replaces the previous one, so a test may build several specs.
 - `support.specs.DEFAULT_PROJECT`: the text of a valid `project.yaml`.

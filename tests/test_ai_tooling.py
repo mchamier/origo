@@ -17,6 +17,8 @@ def test_skill_frontmatter():
     assert names >= {
         "origo-spec",
         "origo-decide",
+        "origo-architect",
+        "origo-design",
         "origo-name",
         "origo-approve",
         "origo-review",
@@ -140,6 +142,34 @@ def test_hook_scripts_in_settings_exist():
                 "Spec: 2 objects awaiting approval (/origo-approve), 0 open questions",
             ],
         ),
+        (
+            {
+                "origo/spec/roles.yaml": "- status: proposed_by_ai\n",
+                "origo/docs/design/architecture.yaml": "- status: proposed_by_ai\n"
+                "- status: approved\n",
+                "origo/docs/design/ARCH_A.yaml": "- status: proposed_by_ai\n",
+            },
+            [
+                "Active plan: none in docs/plans",
+                "Spec: 3 objects awaiting approval (/origo-approve), 0 open questions",
+            ],
+        ),
+        (
+            {
+                "origo/spec/roles.yaml": "- status: approved\n",
+                "origo/docs/design/ARCH_A.yaml": "- status: proposed_by_ai\n",
+                "origo/docs/design/notes.yaml": "- status: proposed_by_ai\n",
+                "origo/docs/design/old/ARCH_B.yaml": "- status: proposed_by_ai\n",
+            },
+            [
+                "Active plan: none in docs/plans",
+                "Spec: 1 objects awaiting approval (/origo-approve), 0 open questions",
+            ],
+        ),
+        (
+            {"origo/docs/design/architecture.yaml": "- status: proposed_by_ai\n"},
+            ["Active plan: none in docs/plans", "Spec: not created yet"],
+        ),
     ],
 )
 def test_session_context_hook(tmp_path, layout, expected):
@@ -238,6 +268,8 @@ def test_plans_are_not_tracked():
 NAMING_STEPS = (
     ".claude/skills/origo-spec/SKILL.md",
     ".claude/skills/origo-decide/SKILL.md",
+    ".claude/skills/origo-architect/SKILL.md",
+    ".claude/skills/origo-design/SKILL.md",
     ".claude/skills/origo-interview/SKILL.md",
     ".claude/skills/origo-implement/SKILL.md",
     ".claude/skills/origo-review/SKILL.md",

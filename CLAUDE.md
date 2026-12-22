@@ -11,7 +11,7 @@ origo is an AI spec framework. A non-technical author describes an app in conver
 - `origo_goal.md`: original vision (Polish), historical source cited by `source` fields.
 - `src/origo/`: the Python package (uv project, src layout).
 - `tests/`: pytest tests.
-- `tools/`: scripts for the git hooks and contributors: the `Refs:` check, `verifies` markers, squash `Refs:` and token reports.
+- `tools/`: scripts for the git hooks and contributors: the `Refs:` check, squash `Refs:` and token reports.
 - `experiments/`: throwaway spike material, such as `interview-spike-01`; only the skills a spike yields are kept.
 - `docs/design/`: where origo reads a project's components and design units, `architecture.yaml` and `<ARCH id>.yaml`, with its spec (the parent of SPEC_DIR); origo's own spec has none yet.
 - `build/`: output of `make docs`, the generated Sphinx-Needs project and site (git-ignored).
@@ -26,7 +26,6 @@ origo is an AI spec framework. A non-technical author describes an app in conver
 - `make docs`: `origo compile [SPEC_DIR] [-o OUT_DIR]` writes the spec as a Sphinx-Needs project (with an Architecture page when the spec has a component) into `build/docs`, then `sphinx-build -W` builds the site into `build/html`; open `build/html/index.html`.
 - `make fmt`: format and auto-fix lint findings.
 - `make lint`, `make typecheck`, `make test`, `make validate`: the individual gates.
-- `uv run python tools/markers.py ID...`: the tests that carry a `verifies` marker for each ID.
 - `uv run python tools/token_report.py`: token use of the newest session, per main thread and subagent; `--session ID`, `--top N`.
 - `uv run python tools/squash_refs.py <base> <branch>`: the `Refs:` lines for a squash commit, run on `<branch>`; IDs the commit-msg check would refuse are left out and named on stderr.
 
@@ -53,10 +52,10 @@ One session covers one plan task or one approval gate, then `/clear`. The SDD le
 ## Ground rules
 
 1. `spec/` is the source of truth for what origo must do. `origo_goal.md` is the historical source that `source` fields cite. Plans live in `docs/plans/`, outside git, reference spec IDs, and are never the source of truth.
-2. Spec before code. Use `origo-spec` and `origo-decide`. Objects written by Claude are `proposed_by_ai`. Only Marcin approves, via `/origo-approve`, after an `origo-review` at the tier the change needs. Work flows vision → stories → spec → code.
-3. Tests that prove a requirement carry `@pytest.mark.verifies("REQ_…")`. A requirement gets `implemented_by` in the same commit as its code (`origo-implement`).
+2. Spec before code. Use `origo-spec` and `origo-decide`. Objects written by Claude are `proposed_by_ai`. Only Marcin approves, via `/origo-approve`, after an `origo-review` at the tier the change needs. Work flows vision → stories → requirements → components → design units → code; `origo-architect` and `origo-design` draft the two design layers.
+3. Code that implements an approved design unit carries `origo: implements DESIGN_…`, and tests carry `verifies` at their level (`@pytest.mark.verifies` in Python): the design unit for a unit test, the component across components, the requirement or story for acceptance. New code gets no `implemented_by`; the existing values stay (`origo-implement`, OQ_CODE_THROUGH_DESIGN, OQ_RETIRE_IMPLEMENTED_BY).
 4. Decisions are `open_question` objects with `resolution`, `alternatives`, `rationale` and `affects`, one decision per question.
-5. Commits follow Conventional Commits, in English, one Kind per branch commit, and their body explains why the change was made (`origo-commit`). A commit that touches spec, src or tests ends with `Refs: <IDs>` (enforced by `.githooks/commit-msg`). Commits carry no co-author trailer. Every change reaches `main` as one squash commit of a `story/`, `ai/`, `spec/` or `docs/` branch, typed by the branch's main effect (`origo-merge`, OQ_MERGE_POLICY).
+5. Commits follow Conventional Commits, in English, one Kind per branch commit, and their body explains why the change was made (`origo-commit`). A commit that touches spec, docs/design, src or tests ends with `Refs: <IDs>` (enforced by `.githooks/commit-msg`). Commits carry no co-author trailer. Every change reaches `main` as one squash commit of a `story/`, `ai/`, `spec/` or `docs/` branch, typed by the branch's main effect (`origo-merge`, OQ_MERGE_POLICY).
 6. `make check` passes before every commit, and green is claimed only together with the command output.
 7. Write the failing test first. Keep functions to about 40 lines or less, at most 4 local helpers, and nesting depth of at most 2.
 8. origo uses no proprietary third-party IP. The claude-orchestrator architecture is Marcin's own. The repo has a GitHub remote; only `main` goes there, and Marcin pushes it himself. `git push` and `gh` stay denied in `.claude/settings.json`; `archive/` tags stay local.
@@ -71,11 +70,13 @@ Project skills live in `.claude/skills/`. Each skill does one job, and skills wo
 |---|---|
 | `origo-spec` | Adding, changing, renaming or removing spec objects |
 | `origo-decide` | Recording an open question or one of Marcin's decisions |
+| `origo-architect` | Drafting the components of approved requirements and the cross-cutting decisions that bind them |
+| `origo-design` | Drafting the design units of one approved component |
 | `origo-name` | Choosing an ID, a title or a name, or writing a description, so it states what the thing requires, does or decides |
 | `origo-approve` | Marcin reviews and approves `proposed_by_ai` objects (user-only: `/origo-approve`) |
 | `origo-review` | Before asking Marcin to approve: reviews proposed objects by risk (three personas for new stories, requirements and outcomes), read-only |
 | `origo-interview` | Interviewing a non-technical author and writing an example spec (user-only: `/origo-interview`) |
-| `origo-implement` | Implementing an approved requirement with tests, markers and `implemented_by` |
+| `origo-implement` | Implementing an approved design unit with tests and markers |
 | `origo-trace` | Showing parents, children, code, tests, commits and questions for an ID |
 | `origo-commit` | Creating a commit or writing a commit message |
 | `origo-merge` | Squash-merging a finished story or topic branch into main |
@@ -85,15 +86,15 @@ Project skills live in `.claude/skills/`. Each skill does one job, and skills wo
 | Agent | Use when |
 |---|---|
 | `spec-reviewer` | After spec changes and before `/origo-approve`: read-only semantic review; `origo-review` runs it once per persona or as the single reviewer |
-| `trace-auditor` | After implementing requirements or before closing a milestone: read-only audit of the code and tests behind each requirement |
+| `trace-auditor` | After implementing requirements or before closing a milestone: read-only audit of the code and tests behind each requirement or design unit |
 
 ## Hooks
 
 | Hook | What it does |
 |---|---|
-| `.claude/hooks/session_context.py` | SessionStart: prints every active plan and its next step (done and superseded plans are skipped), objects and `spec/vision.md` sections awaiting approval, open questions |
+| `.claude/hooks/session_context.py` | SessionStart: prints every active plan and its next step (done and superseded plans are skipped), objects in `spec/` and `docs/design/` and `spec/vision.md` sections awaiting approval, open questions |
 | `.claude/hooks/validate_spec.py` | PreToolUse, PostToolUse and PostToolUseFailure: after every agent change under `spec/` or `docs/design/`, by a file tool or a shell command, runs `origo validate`, sends all findings back when one is an error, and says when validation did not complete |
-| `.githooks/commit-msg` | Requires `Refs:` lines naming existing or removed IDs when spec, src or tests are staged |
+| `.githooks/commit-msg` | Requires `Refs:` lines naming existing or removed IDs when spec, docs/design, src or tests are staged |
 | `.githooks/pre-commit` | Runs `make check` before every commit |
 
 The git hooks run only in a clone that has run `git config core.hooksPath .githooks` (README, Setup).

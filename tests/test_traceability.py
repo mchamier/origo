@@ -1,27 +1,25 @@
 """Meta-tests: spec and tests stay linked in both directions (no markers, see tests/CLAUDE.md)."""
 
-from markers import collect_verified_ids
-from support.specs import REPO, own_spec_ids, own_spec_items
+from pathlib import Path
+
+from support.specs import REPO, object_files, own_spec_ids, own_spec_items, own_verified_ids
 
 from origo.rules import RULES
+from origo.store import load_spec
 
 
-def verified() -> dict[str, list[str]]:
-    return collect_verified_ids(REPO / "tests", REPO)
+def test_own_verified_ids_come_from_the_scanner():
+    assert "REQ_MARKER_SYNTAX" in own_verified_ids()
 
 
-def test_verifies_markers_name_existing_reqs_or_stories():
-    known = own_spec_ids()
-    bad = {
-        oid: tests
-        for oid, tests in verified().items()
-        if oid not in known or not oid.startswith(("REQ_", "STORY_"))
-    }
-    assert bad == {}
+def test_own_markers_stand_in_code_and_tests():
+    spec, _ = load_spec(REPO / "spec")
+    tops = {Path(REPO, m.location.path).relative_to(REPO).parts[0] for m in spec.markers}
+    assert tops <= {"src", "tests"}
 
 
 def test_implemented_reqs_have_verifying_tests():
-    marked = verified()
+    marked = own_verified_ids()
     missing = [
         item["id"]
         for item in own_spec_items()
@@ -33,3 +31,29 @@ def test_implemented_reqs_have_verifying_tests():
 def test_rules_trace_to_existing_reqs():
     known = own_spec_ids()
     assert [r.id for r in RULES if r.req not in known] == []
+
+
+def test_object_files_read_the_design_directory(tmp_path):
+    (tmp_path / "spec/stories").mkdir(parents=True)
+    (tmp_path / "docs/design/old").mkdir(parents=True)
+    (tmp_path / "spec/project.yaml").write_text("name: demo\n")
+    for name in (
+        "spec/roles.yaml",
+        "spec/stories/STORY_A.yaml",
+        "docs/design/architecture.yaml",
+        "docs/design/ARCH_A.yaml",
+        "docs/design/notes.yaml",
+        "docs/design/old/ARCH_B.yaml",
+    ):
+        (tmp_path / name).write_text("- id: X\n")
+    expected = [
+        tmp_path / p
+        for p in (
+            "spec/roles.yaml",
+            "spec/stories/STORY_A.yaml",
+            "docs/design/architecture.yaml",
+            "docs/design/ARCH_A.yaml",
+        )
+    ]
+    assert object_files(tmp_path) == expected
+    assert len(own_spec_items(tmp_path)) == 4
